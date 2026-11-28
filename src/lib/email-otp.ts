@@ -254,7 +254,7 @@ export async function createEmailOtpChallenge(params: {
     params.purpose === 'REVOKE' || params.purpose === 'RECEIPT' ? params.purpose : 'SIGN';
 
   if (!playerId || !isStrictEmail(cleanEmail)) {
-    throw new Error('Datos inválidos para generar el código OTP.');
+    throw new Error('Datos inválidos para generar la clave de verificación.');
   }
 
   const challengeId = crypto.randomUUID();
@@ -304,7 +304,7 @@ export async function verifyEmailOtpChallenge(params: {
     params.purpose === 'REVOKE' || params.purpose === 'RECEIPT' ? params.purpose : 'SIGN';
 
   if (!UUID_REGEX.test(challengeId) || !playerId || !isStrictEmail(cleanEmail) || !/^\d{6}$/.test(cleanCode)) {
-    return { valid: false, error: 'Formato de código OTP o reto de verificación no válido.' };
+    return { valid: false, error: 'Formato de código o solicitud de verificación no válido.' };
   }
 
   const emailHash = hashNormalizedEmail(cleanEmail);
@@ -350,7 +350,7 @@ export async function verifyEmailOtpChallenge(params: {
       remainingAttempts,
       error:
         remainingAttempts === 0
-          ? 'Has agotado los 5 intentos permitidos para este código OTP. Solicita uno nuevo.'
+          ? 'Has agotado los 5 intentos permitidos para este código de verificación. Solicita uno nuevo.'
           : `El código de 6 dígitos introducido es incorrecto. Intentos restantes: ${remainingAttempts}.`,
     };
   }
@@ -862,11 +862,17 @@ export async function sendConsentOtpEmail(params: {
       ? 'descargar el resguardo oficial firmado en PDF'
       : 'confirmar la firma de la autorización oficial';
 
-  const subject = `[OTP-CDV] Código de verificación de identidad · ${safePlayerName}`;
+  const purposeTag =
+    params.purpose === 'REVOKE'
+      ? 'para revocar'
+      : params.purpose === 'RECEIPT'
+      ? 'de resguardo'
+      : 'para firmar';
+  const subject = `[CDV San Pedro] Clave de verificación ${purposeTag} · ${safePlayerName}`;
   const text = [
     `${CLUB_INFO.name.toUpperCase()} · PORTAL OFICIAL DE AUTORIZACIONES`,
     ``,
-    `Tu código de seguridad (OTP) para ${actionDesc} de ${safePlayerName} es:`,
+    `Tu clave de verificación para ${actionDesc} de ${safePlayerName} es:`,
     ``,
     `    ${params.otpCode}`,
     ``,
@@ -882,26 +888,29 @@ export async function sendConsentOtpEmail(params: {
       Hola,
     </p>
     <p style="font-size: 14px; line-height: 1.55; color: #27272a; margin: 0 0 18px 0;">
-      Introduce el siguiente código de verificación de 6 dígitos en el portal oficial para <strong>${escapeHtml(actionDesc)}</strong> de <strong>${escapeHtml(safePlayerName)}</strong>:
+      Introduce la siguiente clave de verificación de 6 dígitos en el portal oficial para <strong>${escapeHtml(actionDesc)}</strong> de <strong>${escapeHtml(safePlayerName)}</strong>:
     </p>
     <div style="background-color: #fef2f2; border: 2px solid #dc2626; border-radius: 10px; padding: 18px; text-align: center; margin: 20px 0;">
       <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.8px; color: #991b1b; margin-bottom: 6px;">
-        Código de Verificación (OTP)
+        Clave de Verificación
       </div>
       <div style="font-family: 'Courier New', Courier, monospace; font-size: 32px; font-weight: bold; letter-spacing: 8px; color: #111827;">
         ${escapeHtml(params.otpCode)}
       </div>
     </div>
     <p style="font-size: 12px; line-height: 1.5; color: #52525b; margin: 0;">
-      Código generado desde <strong>${escapeHtml(CLUB_INFO.contactEmail)}</strong> con validez de <strong>15 minutos</strong> (máximo 5 intentos). Si no has solicitado esta operación, ignora este mensaje.
+      Clave generada desde <strong>${escapeHtml(CLUB_INFO.contactEmail)}</strong> con validez de <strong>15 minutos</strong> (máximo 5 intentos). Si no has solicitado esta operación, ignora este mensaje.
     </p>
   `;
 
+  const isSignPurpose = !params.purpose || params.purpose === 'SIGN';
   const html = buildOfficialClubEmailHtml({
-    badgeText: 'Verificación de Identidad (OTP)',
+    badgeText: isSignPurpose ? 'Confirmación de Firma' : 'Clave de Verificación',
     badgeBg: '#fef2f2',
     badgeColor: '#b91c1c',
-    title: 'Código de Seguridad para Confirmar tu Trámite',
+    title: isSignPurpose
+      ? 'Clave de Verificación para Confirmar tu Firma'
+      : 'Clave de Verificación para Confirmar tu Trámite',
     subtitle: 'Portal Oficial de Autorizaciones · RGPD / Junta de Andalucía',
     bodyHtml,
   });
@@ -1085,7 +1094,7 @@ export async function sendConsentReceiptEmail(params: {
     ? `
       <div style="margin: 18px 0; padding: 14px; background-color: #f9fafb; border: 1px solid #e4e4e7; border-radius: 10px;">
         <div style="font-size: 11px; font-weight: bold; text-transform: uppercase; letter-spacing: 0.6px; color: #3f3f46; margin-bottom: 10px;">
-          Firma Electrónica Simple (verificación OTP al correo censado + trazo manuscrito + sellado de integridad HMAC-SHA256) conforme al Art. 3.10 y Art. 25.1 del Reglamento (UE) 910/2014 (eIDAS)
+          Firma Electrónica Simple (clave de verificación al correo censado + trazo manuscrito + sellado de integridad HMAC-SHA256) conforme al Art. 3.10 y Art. 25.1 del Reglamento (UE) 910/2014 (eIDAS)
         </div>
         <table role="presentation" cellpadding="0" cellspacing="0" width="100%">
           <tr>
@@ -1246,7 +1255,7 @@ export function buildConsentInvitationEmailMessage(params: {
     `PASOS PARA COMPLETARLO:`,
     `1. Accede a tu enlace directo personal (válido 14 días):`,
     `   ${safeDirectUrl}`,
-    `2. Pulsa "Continuar" para recibir y validar un código de seguridad (OTP de 6 dígitos) en este mismo correo electrónico censado (${CLUB_INFO.contactEmail}) y verificar así tu identidad.`,
+    `2. Pulsa "Obtener código verificación" para recibir y validar una clave de verificación de 6 dígitos en este mismo correo electrónico censado (${CLUB_INFO.contactEmail}) y confirmar así tu firma.`,
     `3. Marca tu decisión expresa ("Autorizo" o "No autorizo") en cada apartado y traza tu firma en pantalla${params.isMinor ? ' (firma única del padre, madre o tutor/a legal; entre 14 y 17 años con conocimiento y asentimiento del deportista)' : ''}. Al registrar la firma se enviará el resguardo oficial PDF a tu correo.`,
     ``,
     `Junta Directiva y Secretaría · SAN PEDRO C.D VOLEIBOL (${CLUB_INFO.name})`,
@@ -1274,7 +1283,7 @@ export function buildConsentInvitationEmailMessage(params: {
       </strong>
       <ol style="font-size: 12px; color: #3f3f46; line-height: 1.65; margin: 0; padding-left: 18px;">
         <li style="margin-bottom: 6px;">Pulsa el botón inferior para abrir tu <strong>enlace personal de acceso</strong> (caduca en 14 días y se consume al completar la firma).</li>
-        <li style="margin-bottom: 6px;">Pulsa <strong>Continuar</strong> y valida el <strong>código de verificación OTP de 6 dígitos</strong> enviado a este mismo correo electrónico censado (verificación única de identidad antes de mostrar tus datos).</li>
+        <li style="margin-bottom: 6px;">Pulsa <strong>Obtener código verificación</strong> y valida la <strong>clave de verificación de 6 dígitos</strong> enviada a este mismo correo electrónico censado (verificación única de identidad antes de mostrar tus datos).</li>
         <li>Marca tu decisión (<strong>Autorizo</strong> o <strong>No autorizo</strong>) en cada apartado y traza tu firma en pantalla${params.isMinor ? ' (firma única del padre, madre o tutor/a legal; entre 14 y 17 años con conocimiento y asentimiento del deportista)' : ''}. Recibirás el resguardo oficial en PDF al finalizar.</li>
       </ol>
     </div>

@@ -3,9 +3,19 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ArrowRight, ChevronLeft, ChevronRight, Home, Plane, RefreshCw } from 'lucide-react';
-import { formatMadridDate } from '@/lib/date-utils';
-import { getTeamColorTheme } from '@/lib/club-info';
+import { ArrowRight, ChevronLeft, ChevronRight, Filter, Home, Plane, RefreshCw } from 'lucide-react';
+import { formatMadridDate, formatMadridDateString } from '@/lib/date-utils';
+import {
+  CLUB_CATEGORIES_META,
+  CLUB_CATEGORY_FAMILIES,
+  CLUB_TEAMS_META,
+  ClubCategoryFamilyCode,
+  doesMatchBelongToCategory,
+  doesMatchBelongToCategoryFamily,
+  getCategoryFamilyCode,
+  getShortTeamLabelInFamily,
+  getTeamColorTheme,
+} from '@/lib/club-info';
 import { getTeamLogo, getTeamInitials } from '@/lib/team-logos';
 import { isRestMatch } from '@/lib/match-utils';
 import { useStreaming, isValidYouTubeUrl } from '@/lib/use-streaming';
@@ -36,12 +46,238 @@ interface HeroMatchesCarouselProps {
 }
 
 type FilterTab = 'finished' | 'today' | 'upcoming';
+type CategoryFamilyFilter = 'ALL' | ClubCategoryFamilyCode;
 
 interface DisplaySetColumn {
   label: string;
   home: number;
   away: number;
   isCurrent: boolean;
+}
+
+const VALID_MATCH_STATUSES = new Set<HeroCarouselMatchItem['status']>([
+  'SCHEDULED',
+  'FINISHED',
+  'LIVE',
+  'POSTPONED',
+  'CANCELLED',
+]);
+
+const TEAM_META_BY_ID = new Map(CLUB_TEAMS_META.map((t) => [t.id, t]));
+const CATEGORY_META_BY_ID = new Map(CLUB_CATEGORIES_META.map((c) => [c.id, c]));
+
+function parseMatchStatus(
+  raw: unknown,
+  fallback: HeroCarouselMatchItem['status']
+): HeroCarouselMatchItem['status'] {
+  if (typeof raw === 'string' && VALID_MATCH_STATUSES.has(raw as HeroCarouselMatchItem['status'])) {
+    return raw as HeroCarouselMatchItem['status'];
+  }
+  return fallback;
+}
+
+function mapSyncRecordToCarouselItem(
+  live: Record<string, unknown>,
+  existing?: HeroCarouselMatchItem
+): HeroCarouselMatchItem | null {
+  const id = typeof live.id === 'string' && live.id ? live.id : existing?.id || '';
+  if (!id) return null;
+
+  const homeTeamName =
+    (typeof live.homeTeam === 'string' && live.homeTeam) ||
+    (typeof live.homeTeamName === 'string' && live.homeTeamName) ||
+    existing?.homeTeamName ||
+    '';
+  const awayTeamName =
+    (typeof live.awayTeam === 'string' && live.awayTeam) ||
+    (typeof live.awayTeamName === 'string' && live.awayTeamName) ||
+    existing?.awayTeamName ||
+    '';
+
+  if (!homeTeamName || !awayTeamName || isRestMatch({ homeTeamName, awayTeamName })) {
+    return null;
+  }
+
+  const teamId = typeof live.teamId === 'string' ? live.teamId : '';
+  const teamMeta = TEAM_META_BY_ID.get(teamId);
+  const resolvedCatId =
+    (typeof live.categoryId === 'string' && live.categoryId) ||
+    teamMeta?.categoryId ||
+    existing?.categoryId ||
+    'cat-senior-fem';
+  const catMeta = CATEGORY_META_BY_ID.get(resolvedCatId);
+
+  const matchDate =
+    (typeof live.matchDate === 'string' && live.matchDate) ||
+    existing?.matchDate ||
+    new Date().toISOString();
+  const dateStr =
+    (typeof live.dateStr === 'string' && live.dateStr) ||
+    formatMadridDateString(matchDate) ||
+    existing?.dateStr ||
+    '';
+
+  const status = parseMatchStatus(live.status, existing?.status || 'SCHEDULED');
+
+  const setScores =
+    Array.isArray(live.setScores) && live.setScores.length > 0
+      ? (live.setScores as { home: number; away: number }[])
+      : existing?.setScores;
+
+  const currentSetScore =
+    live.currentSetScore && typeof live.currentSetScore === 'object'
+      ? (live.currentSetScore as { set: string; home: number; away: number })
+      : status === 'LIVE'
+      ? existing?.currentSetScore
+      : undefined;
+
+  return {
+    id,
+    round: typeof live.round === 'number' ? live.round : existing?.round ?? 1,
+    categoryId: resolvedCatId,
+    categoryName:
+      catMeta?.name ||
+      (typeof live.categoryName === 'string' && live.categoryName) ||
+      existing?.categoryName ||
+      'Categoría FAVB',
+    categoryOrder: catMeta?.order ?? existing?.categoryOrder ?? 99,
+    homeTeamName,
+    awayTeamName,
+    isClubHome: typeof live.isClubHome === 'boolean' ? live.isClubHome : existing?.isClubHome ?? false,
+    matchDate,
+    dateStr,
+    status,
+    statusText: typeof live.statusText === 'string' ? live.statusText : existing?.statusText,
+    homeScore: typeof live.homeScore === 'number' ? live.homeScore : existing?.homeScore,
+    awayScore: typeof live.awayScore === 'number' ? live.awayScore : existing?.awayScore,
+    setScores,
+    currentSetScore,
+    videoUrl: existing?.videoUrl,
+  };
+}
+
+function matchesCategoryFilter(
+  match: HeroCarouselMatchItem,
+  family: CategoryFamilyFilter,
+  categoryId: string
+): boolean {
+  if (family === 'ALL') return true;
+  if (categoryId !== 'ALL') {
+    return doesMatchBelongToCategory(
+      {
+        categoryId: match.categoryId,
+        homeTeamName: match.homeTeamName,
+        awayTeamName: match.awayTeamName,
+      },
+      categoryId
+    );
+  }
+  return doesMatchBelongToCategoryFamily(
+    {
+      categoryId: match.categoryId,
+      homeTeamName: match.homeTeamName,
+      awayTeamName: match.awayTeamName,
+    },
+    family
+  );
+}
+
+function getTodayPriorityRank(status: HeroCarouselMatchItem['status']): number {
+  if (status === 'LIVE') return 0;
+  if (status === 'SCHEDULED') return 1;
+  if (status === 'FINISHED') return 2;
+  return 3;
+}
+
+function getTabMatches(
+  allMatches: HeroCarouselMatchItem[],
+  tab: FilterTab,
+  todayStr: string,
+  family: CategoryFamilyFilter,
+  categoryId: string
+): HeroCarouselMatchItem[] {
+  const candidates = allMatches.filter(
+    (m) => !isRestMatch(m) && matchesCategoryFilter(m, family, categoryId)
+  );
+
+  if (tab === 'today') {
+    return candidates
+      .filter((m) => m.status === 'LIVE' || m.dateStr === todayStr)
+      .sort((a, b) => {
+        const rankDiff = getTodayPriorityRank(a.status) - getTodayPriorityRank(b.status);
+        if (rankDiff !== 0) return rankDiff;
+        const timeA = new Date(a.matchDate).getTime();
+        const timeB = new Date(b.matchDate).getTime();
+        if (a.status === 'FINISHED') {
+          if (timeB !== timeA) return timeB - timeA;
+        } else if (timeA !== timeB) {
+          return timeA - timeB;
+        }
+        return a.categoryOrder - b.categoryOrder;
+      });
+  }
+
+  if (tab === 'finished') {
+    const todayFinished = candidates
+      .filter((m) => m.status === 'FINISHED' && m.dateStr === todayStr)
+      .sort((a, b) => {
+        const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
+        if (tDiff !== 0) return tDiff;
+        return a.categoryOrder - b.categoryOrder;
+      });
+
+    const pastFinished = candidates
+      .filter((m) => m.status === 'FINISHED' && m.dateStr < todayStr)
+      .sort((a, b) => {
+        const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
+        if (tDiff !== 0) return tDiff;
+        return a.categoryOrder - b.categoryOrder;
+      });
+
+    const targetCount = 6;
+    const neededFromPast = Math.max(0, targetCount - todayFinished.length);
+    return [...todayFinished, ...pastFinished.slice(0, neededFromPast)];
+  }
+
+  // tab === 'upcoming'
+  if (categoryId !== 'ALL') {
+    const futureForCat = candidates
+      .filter((m) => m.status === 'SCHEDULED' && m.dateStr > todayStr)
+      .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+    const fallbackForCat = candidates
+      .filter((m) => m.status === 'SCHEDULED' && m.dateStr >= todayStr)
+      .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+    const source = futureForCat.length > 0 ? futureForCat : fallbackForCat;
+    return source.slice(0, 4);
+  }
+
+  const byCategory = new Map<string, HeroCarouselMatchItem>();
+  const scheduledFuture = candidates
+    .filter((m) => m.status === 'SCHEDULED' && m.dateStr > todayStr)
+    .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+
+  for (const m of scheduledFuture) {
+    if (!byCategory.has(m.categoryId)) {
+      byCategory.set(m.categoryId, m);
+    }
+  }
+
+  const allScheduled = candidates
+    .filter((m) => m.status === 'SCHEDULED')
+    .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+
+  for (const m of allScheduled) {
+    if (!byCategory.has(m.categoryId)) {
+      byCategory.set(m.categoryId, m);
+    }
+  }
+
+  return Array.from(byCategory.values()).sort((a, b) => {
+    const timeA = new Date(a.matchDate).getTime();
+    const timeB = new Date(b.matchDate).getTime();
+    if (timeA !== timeB) return timeA - timeB;
+    return a.categoryOrder - b.categoryOrder;
+  });
 }
 
 export default function HeroMatchesCarousel({
@@ -71,10 +307,22 @@ export default function HeroMatchesCarousel({
     matchesRef.current = matches;
   }, [matches]);
 
+  const [effectiveTodayStr, setEffectiveTodayStr] = useState<string>(todayStr);
+  const effectiveTodayStrRef = useRef<string>(todayStr);
+  useEffect(() => {
+    const clientToday = formatMadridDateString(new Date());
+    if (clientToday) {
+      effectiveTodayStrRef.current = clientToday;
+      setEffectiveTodayStr(clientToday);
+    }
+  }, []);
+
   const [activeTab, setActiveTab] = useState<FilterTab>(initialHasToday ? 'today' : 'upcoming');
+  const [selectedFamily, setSelectedFamily] = useState<CategoryFamilyFilter>('ALL');
+  const [selectedCategoryId, setSelectedCategoryId] = useState<string>('ALL');
   const [refreshingIds, setRefreshingIds] = useState<Set<string>>(new Set());
   const userChangedTabRef = useRef<boolean>(false);
-  const lastAutoScrolledTabRef = useRef<FilterTab | null>(null);
+  const lastAutoScrollKeyRef = useRef<string | null>(null);
   const carouselRef = useRef<HTMLDivElement | null>(null);
 
   // Estados de navegación y desplazamiento para Desktop
@@ -140,14 +388,14 @@ export default function HeroMatchesCarousel({
     };
   }, []);
 
-  // Reiniciar scroll horizontal al cambiar de pestaña y recalcular límites
+  // Reiniciar scroll horizontal al cambiar de pestaña o filtro de categoría y recalcular límites
   useEffect(() => {
     const el = carouselRef.current;
     if (el) {
       el.scrollLeft = 0;
       setTimeout(checkScrollLimits, 120);
     }
-  }, [activeTab]);
+  }, [activeTab, selectedFamily, selectedCategoryId]);
 
   // Manejo de arrastre con ratón (drag to scroll) en Desktop
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -187,25 +435,59 @@ export default function HeroMatchesCarousel({
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.success && data.match) {
-        const updated = data.match;
-        setMatches((prev) =>
-          prev.map((m) =>
-            m.id === updated.id
-              ? {
-                  ...m,
-                  status: updated.status,
-                  statusText: updated.statusText ?? m.statusText,
-                  homeScore: updated.homeScore ?? m.homeScore,
-                  awayScore: updated.awayScore ?? m.awayScore,
-                  setScores:
-                    updated.setScores && updated.setScores.length > 0
-                      ? updated.setScores
-                      : m.setScores,
-                  currentSetScore: updated.currentSetScore,
-                }
-              : m
-          )
-        );
+        const updated = data.match as Record<string, unknown>;
+        const updatedId = String(updated.id || matchId);
+        const updatedStatus = parseMatchStatus(updated.status, 'SCHEDULED');
+
+        setMatches((prev) => {
+          const exists = prev.some((m) => m.id === updatedId);
+          if (exists) {
+            return prev
+              .map((m) => (m.id === updatedId ? mapSyncRecordToCarouselItem(updated, m) || m : m))
+              .filter((m) => !isRestMatch(m));
+          }
+          const created = mapSyncRecordToCarouselItem(updated);
+          return created ? [...prev, created] : prev;
+        });
+
+        try {
+          const cachedRaw = window.localStorage.getItem('cdv_synced_matches_v8');
+          if (cachedRaw) {
+            const parsed = JSON.parse(cachedRaw);
+            if (Array.isArray(parsed.matches)) {
+              const updatedList = parsed.matches.map((cm: Record<string, unknown>) =>
+                cm.id === updatedId || (updated.favbId && cm.favbId === updated.favbId)
+                  ? {
+                      ...cm,
+                      homeTeam: updated.homeTeam ?? cm.homeTeam,
+                      awayTeam: updated.awayTeam ?? cm.awayTeam,
+                      isClubHome: updated.isClubHome ?? cm.isClubHome,
+                      matchDate: updated.matchDate ?? cm.matchDate,
+                      dateStr: updated.dateStr ?? cm.dateStr,
+                      status: updatedStatus,
+                      statusText: updated.statusText ?? cm.statusText,
+                      homeScore: updated.homeScore ?? cm.homeScore,
+                      awayScore: updated.awayScore ?? cm.awayScore,
+                      setScores:
+                        Array.isArray(updated.setScores) && updated.setScores.length > 0
+                          ? updated.setScores
+                          : cm.setScores,
+                      currentSetScore: updated.currentSetScore,
+                    }
+                  : cm
+              );
+              window.localStorage.setItem(
+                'cdv_synced_matches_v8',
+                JSON.stringify({
+                  matches: updatedList,
+                  lastSync: new Date().toISOString(),
+                })
+              );
+            }
+          }
+        } catch {
+          // Ignorar cuota de localStorage
+        }
       }
     } catch (err) {
       console.error(`Error actualizando partido ${matchId}:`, err);
@@ -220,45 +502,45 @@ export default function HeroMatchesCarousel({
     }
   }, []);
 
-  // Sincronización inmediata al montar + polling automático cada 45 segundos sin closures obsoletas
+  // Sincronización inmediata al montar + refresco periódico y polling escalonado sin ráfagas 429
   useEffect(() => {
+    let cancelled = false;
+    const pollTimeouts: Array<ReturnType<typeof setTimeout>> = [];
+
     const mergeSyncedMatches = (liveList: Array<Record<string, unknown>>) => {
-      const liveMap = new Map(liveList.map((lm) => [String(lm.id), lm]));
-      setMatches((prev) =>
-        prev
-          .map((m) => {
-            const live = liveMap.get(m.id);
-            if (!live) return m;
-            return {
-              ...m,
-              homeTeamName: typeof live.homeTeam === 'string' && live.homeTeam ? live.homeTeam : m.homeTeamName,
-              awayTeamName: typeof live.awayTeam === 'string' && live.awayTeam ? live.awayTeam : m.awayTeamName,
-              isClubHome: typeof live.isClubHome === 'boolean' ? live.isClubHome : m.isClubHome,
-              matchDate: typeof live.matchDate === 'string' && live.matchDate ? live.matchDate : m.matchDate,
-              dateStr: typeof live.dateStr === 'string' && live.dateStr ? live.dateStr : m.dateStr,
-              status:
-                live.status === 'FINISHED' ||
-                live.status === 'LIVE' ||
-                live.status === 'SCHEDULED' ||
-                live.status === 'POSTPONED' ||
-                live.status === 'CANCELLED'
-                  ? (live.status as HeroCarouselMatchItem['status'])
-                  : m.status,
-              statusText: typeof live.statusText === 'string' ? live.statusText : m.statusText,
-              homeScore: typeof live.homeScore === 'number' ? live.homeScore : m.homeScore,
-              awayScore: typeof live.awayScore === 'number' ? live.awayScore : m.awayScore,
-              setScores:
-                Array.isArray(live.setScores) && live.setScores.length > 0
-                  ? (live.setScores as { home: number; away: number }[])
-                  : m.setScores,
-              currentSetScore:
-                live.currentSetScore && typeof live.currentSetScore === 'object'
-                  ? (live.currentSetScore as { set: string; home: number; away: number })
-                  : m.currentSetScore,
-            };
-          })
-          .filter((m) => !isRestMatch(m))
-      );
+      const liveMap = new Map<string, Record<string, unknown>>();
+      for (const lm of liveList) {
+        if (typeof lm.id === 'string' && lm.id) {
+          liveMap.set(lm.id, lm);
+        }
+      }
+
+      setMatches((prev) => {
+        const seenIds = new Set<string>();
+        const updatedList: HeroCarouselMatchItem[] = [];
+
+        for (const existing of prev) {
+          seenIds.add(existing.id);
+          const live = liveMap.get(existing.id);
+          if (!live) {
+            if (!isRestMatch(existing)) updatedList.push(existing);
+            continue;
+          }
+          const mapped = mapSyncRecordToCarouselItem(live, existing);
+          if (mapped) updatedList.push(mapped);
+        }
+
+        // Añadir cualquier partido del snapshot en vivo ausente en el SSR inicial (reprogramados o nuevos en juego)
+        for (const live of liveList) {
+          const id = typeof live.id === 'string' ? live.id : '';
+          if (!id || seenIds.has(id)) continue;
+          seenIds.add(id);
+          const created = mapSyncRecordToCarouselItem(live);
+          if (created) updatedList.push(created);
+        }
+
+        return updatedList;
+      });
     };
 
     try {
@@ -273,164 +555,229 @@ export default function HeroMatchesCarousel({
       // Ignorar errores de localStorage
     }
 
-    fetch('/api/favb/sync', { cache: 'no-store' })
-      .then((r) => r.json())
-      .then((data) => {
-        if (data.success && Array.isArray(data.matches) && data.matches.length > 0) {
-          mergeSyncedMatches(data.matches);
-          try {
-            const safeMatches = (data.matches as Array<Record<string, unknown>>).map(
-              ({ homeRoster: _h, awayRoster: _a, ...rest }) => rest
-            );
-            window.localStorage.setItem(
-              'cdv_synced_matches_v8',
-              JSON.stringify({
-                matches: safeMatches,
-                lastSync: data.lastSync || new Date().toISOString(),
-              })
-            );
-          } catch {
-            // Ignorar cuota de localStorage
+    const runSyncFetch = () => {
+      fetch('/api/favb/sync', { cache: 'no-store' })
+        .then((r) => r.json())
+        .then((data) => {
+          if (cancelled) return;
+          if (data.success && Array.isArray(data.matches) && data.matches.length > 0) {
+            mergeSyncedMatches(data.matches);
+            try {
+              const safeMatches = (data.matches as Array<Record<string, unknown>>).map(
+                ({ homeRoster: _h, awayRoster: _a, ...rest }) => rest
+              );
+              window.localStorage.setItem(
+                'cdv_synced_matches_v8',
+                JSON.stringify({
+                  matches: safeMatches,
+                  lastSync: data.lastSync || new Date().toISOString(),
+                })
+              );
+            } catch {
+              // Ignorar cuota de localStorage
+            }
           }
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    };
+
+    runSyncFetch();
 
     const pollActiveOrToday = () => {
-      const currentActiveOrToday = matchesRef.current.filter(
-        (m) => m.status === 'LIVE' || (m.status === 'SCHEDULED' && m.dateStr === todayStr)
-      );
-      currentActiveOrToday.forEach((m) => {
-        refreshSingleMatch(m.id, true);
+      const todayKey = effectiveTodayStrRef.current;
+      const nowTime = Date.now();
+      const liveMatches = matchesRef.current.filter((m) => m.status === 'LIVE');
+      const nearTodayScheduled = matchesRef.current
+        .filter((m) => m.status === 'SCHEDULED' && m.dateStr === todayKey)
+        .sort((a, b) => {
+          const aTime = new Date(a.matchDate).getTime();
+          const bTime = new Date(b.matchDate).getTime();
+          const aNear = nowTime >= aTime - 30 * 60 * 1000 && nowTime <= aTime + 4 * 60 * 60 * 1000;
+          const bNear = nowTime >= bTime - 30 * 60 * 1000 && nowTime <= bTime + 4 * 60 * 60 * 1000;
+          if (aNear !== bNear) return aNear ? -1 : 1;
+          return Math.abs(aTime - nowTime) - Math.abs(bTime - nowTime);
+        });
+
+      const targets = [...liveMatches, ...nearTodayScheduled].slice(0, 6);
+      targets.forEach((m, idx) => {
+        const tid = setTimeout(() => {
+          if (!cancelled && typeof document !== 'undefined' && document.visibilityState === 'visible') {
+            void refreshSingleMatch(m.id, true);
+          }
+        }, idx * 450);
+        pollTimeouts.push(tid);
       });
     };
 
-    pollActiveOrToday();
-
-    const timer = setInterval(() => {
+    const matchPollTimer = setInterval(() => {
       if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
         pollActiveOrToday();
       }
     }, 45000);
 
-    return () => clearInterval(timer);
-  }, [todayStr, refreshSingleMatch]);
-
-  // 1. Pestaña "Finalizados": partidos de hoy finalizados + completando con anteriores hasta 4
-  const finishedMatches = useMemo(() => {
-    const todayFinished = matches
-      .filter((m) => !isRestMatch(m) && m.status === 'FINISHED' && m.dateStr === todayStr)
-      .sort((a, b) => {
-        const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
-        if (tDiff !== 0) return tDiff;
-        return a.categoryOrder - b.categoryOrder;
-      });
-
-    const pastFinished = matches
-      .filter((m) => !isRestMatch(m) && m.status === 'FINISHED' && m.dateStr < todayStr)
-      .sort((a, b) => {
-        const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
-        if (tDiff !== 0) return tDiff;
-        return a.categoryOrder - b.categoryOrder;
-      });
-
-    const neededFromPast = Math.max(0, 4 - todayFinished.length);
-    return [...todayFinished, ...pastFinished.slice(0, neededFromPast)];
-  }, [matches, todayStr]);
-
-  // 2. Pestaña "Hoy": partidos del día de hoy ordenados por hora y categoría
-  const todayMatches = useMemo(() => {
-    return matches
-      .filter((m) => !isRestMatch(m) && m.dateStr === todayStr)
-      .sort((a, b) => {
-        const timeA = new Date(a.matchDate).getTime();
-        const timeB = new Date(b.matchDate).getTime();
-        if (timeA !== timeB) return timeA - timeB;
-        return a.categoryOrder - b.categoryOrder;
-      });
-  }, [matches, todayStr]);
-
-  // 3. Pestaña "Próximos": próximo partido programado por categoría (excluyendo descanso)
-  const upcomingMatches = useMemo(() => {
-    const byCategory = new Map<string, HeroCarouselMatchItem>();
-
-    const scheduledSorted = matches
-      .filter((m) => !isRestMatch(m) && m.status === 'SCHEDULED' && m.dateStr > todayStr)
-      .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
-
-    for (const m of scheduledSorted) {
-      if (!byCategory.has(m.categoryId)) {
-        byCategory.set(m.categoryId, m);
+    const syncRefreshTimer = setInterval(() => {
+      if (typeof document !== 'undefined' && document.visibilityState === 'visible') {
+        runSyncFetch();
       }
-    }
+    }, 120000);
 
-    const allScheduledByCat = matches
-      .filter((m) => !isRestMatch(m) && m.status === 'SCHEDULED')
-      .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+    return () => {
+      cancelled = true;
+      clearInterval(matchPollTimer);
+      clearInterval(syncRefreshTimer);
+      pollTimeouts.forEach((tid) => clearTimeout(tid));
+    };
+  }, [refreshSingleMatch]);
 
-    for (const m of allScheduledByCat) {
-      if (!byCategory.has(m.categoryId)) {
-        byCategory.set(m.categoryId, m);
-      }
-    }
+  // Totales globales en "Hoy" (para badge en pestaña Hoy e indicadores de directo)
+  const todayMatchesAll = useMemo(
+    () => getTabMatches(matches, 'today', effectiveTodayStr, 'ALL', 'ALL'),
+    [matches, effectiveTodayStr]
+  );
 
-    return Array.from(byCategory.values()).sort((a, b) => {
-      const timeA = new Date(a.matchDate).getTime();
-      const timeB = new Date(b.matchDate).getTime();
-      if (timeA !== timeB) return timeA - timeB;
-      return a.categoryOrder - b.categoryOrder;
+  // Lista visible según pestaña activa y filtros de categoría/equipo
+  const currentList = useMemo(
+    () =>
+      getTabMatches(
+        matches,
+        activeTab,
+        effectiveTodayStr,
+        selectedFamily,
+        selectedCategoryId
+      ),
+    [matches, activeTab, effectiveTodayStr, selectedFamily, selectedCategoryId]
+  );
+
+  const tabTotalCount = useMemo(
+    () => getTabMatches(matches, activeTab, effectiveTodayStr, 'ALL', 'ALL').length,
+    [matches, activeTab, effectiveTodayStr]
+  );
+
+  // Contadores e indicador en directo para las 6 categorías principales en la pestaña activa
+  const familyChips = useMemo(() => {
+    return CLUB_CATEGORY_FAMILIES.map((family) => {
+      const list = getTabMatches(matches, activeTab, effectiveTodayStr, family.code, 'ALL');
+      const hasLive = todayMatchesAll.some(
+        (m) =>
+          m.status === 'LIVE' &&
+          doesMatchBelongToCategoryFamily(
+            {
+              categoryId: m.categoryId,
+              homeTeamName: m.homeTeamName,
+              awayTeamName: m.awayTeamName,
+            },
+            family.code
+          )
+      );
+      return {
+        family,
+        count: list.length,
+        hasLive,
+      };
     });
-  }, [matches, todayStr]);
+  }, [matches, activeTab, effectiveTodayStr, todayMatchesAll]);
 
-  // Si no hay partidos hoy (ni siquiera tras sincronizar), mostrar "Próximos" por defecto
+  // Equipos disponibles dentro de la categoría seleccionada (solo si > 1 equipo tiene partidos en la pestaña activa)
+  const familyTeamSubChips = useMemo(() => {
+    if (selectedFamily === 'ALL') return [];
+    const familyList = getTabMatches(matches, activeTab, effectiveTodayStr, selectedFamily, 'ALL');
+    const familyCategories = CLUB_CATEGORIES_META.filter(
+      (c) => getCategoryFamilyCode(c.id) === selectedFamily
+    ).sort((a, b) => a.order - b.order);
+
+    const chips = familyCategories
+      .map((cat) => {
+        const catMatches = familyList.filter((m) =>
+          doesMatchBelongToCategory(
+            {
+              categoryId: m.categoryId,
+              homeTeamName: m.homeTeamName,
+              awayTeamName: m.awayTeamName,
+            },
+            cat.id
+          )
+        );
+        return {
+          category: cat,
+          shortLabel: getShortTeamLabelInFamily(cat.name, selectedFamily),
+          count: catMatches.length,
+          hasLive: catMatches.some((m) => m.status === 'LIVE'),
+        };
+      })
+      .filter((item) => item.count > 0);
+
+    return chips.length > 1 ? chips : [];
+  }, [matches, activeTab, effectiveTodayStr, selectedFamily]);
+
+  // Si se cambió a una pestaña/estado donde el equipo concreto no es válido, volver a Todos en la categoría
+  useEffect(() => {
+    if (selectedCategoryId === 'ALL') return;
+    if (selectedFamily === 'ALL' || getCategoryFamilyCode(selectedCategoryId) !== selectedFamily) {
+      setSelectedCategoryId('ALL');
+    }
+  }, [selectedFamily, selectedCategoryId]);
+
+  const liveMatchesCount = useMemo(
+    () => todayMatchesAll.filter((m) => m.status === 'LIVE').length,
+    [todayMatchesAll]
+  );
+
+  const hasLiveToday = liveMatchesCount > 0;
+
+  // Si hay partidos en directo o partidos hoy (y el usuario aún no tocó pestañas), priorizar "Hoy"
   useEffect(() => {
     if (userChangedTabRef.current) return;
-    if (todayMatches.length > 0) {
+    if (todayMatchesAll.length > 0) {
       setActiveTab('today');
     } else {
       setActiveTab('upcoming');
     }
-  }, [todayMatches.length]);
+  }, [todayMatchesAll.length]);
 
-  const currentList =
-    activeTab === 'finished'
-      ? finishedMatches
-      : activeTab === 'today'
-      ? todayMatches
-      : upcomingMatches;
-
-  const hasLiveToday = todayMatches.some((m) => m.status === 'LIVE');
-
-  // Posicionar el carrusel al cambiar de pestaña (sin robar el scroll en refrescos de polling)
+  // Posicionar el carrusel al cambiar de pestaña/filtro o cuando entra un nuevo LIVE
   useEffect(() => {
     const container = carouselRef.current;
     if (!container || currentList.length === 0) return;
-    if (lastAutoScrolledTabRef.current === activeTab) return;
-    lastAutoScrolledTabRef.current = activeTab;
 
-    const nowMs = Date.now();
-    let targetMatch = currentList.find((m) => m.status === 'LIVE');
+    const liveIdsKey = currentList
+      .filter((m) => m.status === 'LIVE')
+      .map((m) => m.id)
+      .join(',');
+    const scrollKey = `${activeTab}::${selectedFamily}::${selectedCategoryId}::${liveIdsKey}`;
+    if (lastAutoScrollKeyRef.current === scrollKey) return;
+    lastAutoScrollKeyRef.current = scrollKey;
 
-    if (!targetMatch && activeTab === 'today') {
-      targetMatch =
-        currentList.find((m) => {
-          if (m.status === 'FINISHED') return false;
-          const startMs = new Date(m.matchDate).getTime();
-          return nowMs >= startMs - 15 * 60 * 1000 && nowMs <= startMs + 135 * 60 * 1000;
-        }) || currentList.find((m) => m.status !== 'FINISHED');
-    }
-
-    if (!targetMatch) {
+    const liveMatch = currentList.find((m) => m.status === 'LIVE');
+    if (liveMatch) {
+      // Con orden LIVE-first, los partidos en directo están al principio a la izquierda
       container.scrollTo({ left: 0, behavior: 'smooth' });
+      setTimeout(checkScrollLimits, 280);
       return;
     }
 
-    const cardEl = document.getElementById(`hero-card-${activeTab}-${targetMatch.id}`);
-    if (cardEl) {
-      const targetLeft = cardEl.offsetLeft - (container.clientWidth - cardEl.clientWidth) / 2;
-      container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+    if (activeTab === 'today') {
+      const currentTimeMs = Date.now();
+      const targetMatch =
+        currentList.find((m) => {
+          if (m.status === 'FINISHED') return false;
+          const startMs = new Date(m.matchDate).getTime();
+          return currentTimeMs >= startMs - 15 * 60 * 1000 && currentTimeMs <= startMs + 135 * 60 * 1000;
+        }) || currentList.find((m) => m.status !== 'FINISHED');
+
+      if (targetMatch) {
+        const cardEl = document.getElementById(`hero-card-${activeTab}-${targetMatch.id}`);
+        if (cardEl) {
+          const targetLeft = cardEl.offsetLeft - (container.clientWidth - cardEl.clientWidth) / 2;
+          container.scrollTo({ left: Math.max(0, targetLeft), behavior: 'smooth' });
+          setTimeout(checkScrollLimits, 280);
+          return;
+        }
+      }
     }
-  }, [activeTab, currentList]);
+
+    container.scrollTo({ left: 0, behavior: 'smooth' });
+    setTimeout(checkScrollLimits, 280);
+  }, [activeTab, selectedFamily, selectedCategoryId, currentList]);
 
   // Regla de colores solicitada: verde ganando, blanco perdiendo, amarillo empate
   const getPointColorClass = (myVal: number, oppVal: number) => {
@@ -499,7 +846,7 @@ export default function HeroMatchesCarousel({
   };
 
   return (
-    <div className="mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 w-full">
+    <div className="mt-4 sm:mt-5 pt-3 sm:pt-4 border-t border-white/10 w-full max-w-full min-w-0">
       {/* Cabecera con los 3 botones de filtro y enlace Ver todos */}
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
         <div className="flex items-center gap-1.5 sm:gap-2">
@@ -539,13 +886,13 @@ export default function HeroMatchesCarousel({
               </span>
             )}
             <span>Hoy</span>
-            {todayMatches.length > 0 && (
+            {todayMatchesAll.length > 0 && (
               <span
                 className={`px-1 py-0.5 text-[10px] font-mono ${
                   activeTab === 'today' ? 'bg-black/30 text-white' : 'bg-white/10 text-tertiary'
                 }`}
               >
-                {todayMatches.length}
+                {todayMatchesAll.length}
               </span>
             )}
           </button>
@@ -596,7 +943,7 @@ export default function HeroMatchesCarousel({
           )}
 
           <Link
-            href="/partidos"
+            href={selectedCategoryId !== 'ALL' ? `/partidos?categoria=${selectedCategoryId}` : '/partidos'}
             className="text-[11px] sm:text-xs text-tertiary hover:text-white uppercase font-bold flex items-center gap-1 group transition-colors"
           >
             <span>Ver todos</span>
@@ -605,22 +952,175 @@ export default function HeroMatchesCarousel({
         </div>
       </div>
 
+      {/* Filtro rápido por categoría en el carrusel */}
+      <div
+        role="region"
+        aria-label="Filtrar partidos del carrusel por categoría"
+        className="w-full max-w-full min-w-0 flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-1 mb-2.5"
+      >
+        <span className="hidden sm:inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-tertiary shrink-0 mr-1">
+          <Filter className="w-3 h-3 text-primary" aria-hidden="true" />
+          <span>Categoría:</span>
+        </span>
+
+        <button
+          type="button"
+          onClick={() => {
+            setSelectedFamily('ALL');
+            setSelectedCategoryId('ALL');
+          }}
+          aria-pressed={selectedFamily === 'ALL'}
+          className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap border transition-all shrink-0 cursor-pointer ${
+            selectedFamily === 'ALL'
+              ? 'bg-primary-container text-white border-primary-container shadow-[2px_2px_0px_0px_#0e0e0e]'
+              : 'bg-surface-container-high/80 text-zinc-200 hover:text-white border-white/10'
+          }`}
+        >
+          <span>Todas</span>
+          <span
+            className={`px-1 py-0.5 text-[10px] font-mono leading-none ${
+              selectedFamily === 'ALL' ? 'bg-black/30 text-white' : 'bg-white/10 text-zinc-300'
+            }`}
+          >
+            {tabTotalCount}
+          </span>
+        </button>
+
+        {familyChips.map(({ family, count, hasLive }) => {
+          const isSelected = selectedFamily === family.code;
+          return (
+            <button
+              key={family.code}
+              type="button"
+              onClick={() => {
+                setSelectedFamily(family.code);
+                setSelectedCategoryId('ALL');
+              }}
+              aria-pressed={isSelected}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap border transition-all shrink-0 cursor-pointer ${
+                isSelected
+                  ? 'bg-primary-container text-white border-primary-container shadow-[2px_2px_0px_0px_#0e0e0e]'
+                  : count > 0
+                  ? 'bg-surface-container-high/80 text-zinc-200 hover:text-white border-white/10'
+                  : 'bg-surface-container/60 text-tertiary/70 hover:text-white border-white/5'
+              }`}
+            >
+              {hasLive && (
+                <span className="relative flex h-2 w-2 shrink-0" title="Partido en juego">
+                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
+                  <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                </span>
+              )}
+              <span>{family.shortLabel}</span>
+              <span
+                className={`px-1 py-0.5 text-[10px] font-mono leading-none ${
+                  isSelected ? 'bg-black/30 text-white' : 'bg-white/10 text-zinc-300'
+                }`}
+              >
+                {count}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      {/* Sub-filtro por equipo concreto cuando la categoría seleccionada tiene múltiples equipos con partidos */}
+      {familyTeamSubChips.length > 0 && (
+        <div
+          role="region"
+          aria-label="Filtrar por equipo dentro de la categoría"
+          className="flex flex-wrap items-center gap-1.5 mb-2.5"
+        >
+          <button
+            type="button"
+            onClick={() => setSelectedCategoryId('ALL')}
+            aria-pressed={selectedCategoryId === 'ALL'}
+            className={`px-2 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider border transition-all cursor-pointer ${
+              selectedCategoryId === 'ALL'
+                ? 'bg-white text-black border-white'
+                : 'bg-surface-container text-zinc-300 border-white/15 hover:text-white'
+            }`}
+          >
+            Todos en{' '}
+            {CLUB_CATEGORY_FAMILIES.find((f) => f.code === selectedFamily)?.shortLabel || selectedFamily}
+          </button>
+
+          {familyTeamSubChips.map(({ category, shortLabel, count, hasLive }) => {
+            const isSelected = selectedCategoryId === category.id;
+            const theme = getTeamColorTheme(category.name);
+            const activeCls = theme.colorKey
+              ? `${theme.activeBgClass} border-2 ${theme.borderClass} ${theme.activeTextClass} shadow-[2px_2px_0px_0px_#0e0e0e]`
+              : 'bg-primary-container text-white border border-primary shadow-[2px_2px_0px_0px_#0e0e0e]';
+            const idleCls = theme.colorKey
+              ? `bg-surface-container-low ${theme.textClass} border border-white/15 hover:border-white/40 hover:bg-surface-container-high`
+              : 'bg-surface-container-low text-tertiary border border-white/10 hover:text-white hover:border-primary/40';
+
+            return (
+              <button
+                key={category.id}
+                type="button"
+                onClick={() => setSelectedCategoryId(category.id)}
+                aria-pressed={isSelected}
+                className={`inline-flex items-center gap-1.5 px-2 py-1 text-[10px] sm:text-[11px] font-bold uppercase tracking-wider transition-all cursor-pointer ${
+                  isSelected ? activeCls : idleCls
+                }`}
+              >
+                {theme.colorKey && (
+                  <span className={`w-2 h-2 rounded-full shrink-0 ${theme.dotClass}`} aria-hidden="true" />
+                )}
+                {hasLive && (
+                  <span className="w-1.5 h-1.5 rounded-full bg-red-500 animate-pulse shrink-0" aria-hidden="true" />
+                )}
+                <span>{shortLabel}</span>
+                <span className="font-mono text-[10px] opacity-80">({count})</span>
+              </button>
+            );
+          })}
+        </div>
+      )}
+
       {/* Carrusel horizontal de tarjetas con botones flotantes y soporte drag en Desktop */}
       {currentList.length === 0 ? (
         <div className="bg-surface-container-low/80 border border-white/10 p-4 text-center flex flex-col sm:flex-row items-center justify-between gap-3">
           <p className="text-xs text-tertiary">
-            No hay partidos registrados para hoy ({formatMadridDate(`${todayStr}T12:00:00Z`)}).
+            {selectedFamily !== 'ALL'
+              ? `No hay partidos ${
+                  activeTab === 'today'
+                    ? `para hoy (${formatMadridDate(`${effectiveTodayStr}T12:00:00Z`)})`
+                    : activeTab === 'finished'
+                    ? 'finalizados'
+                    : 'programados'
+                } en ${
+                  CLUB_CATEGORY_FAMILIES.find((f) => f.code === selectedFamily)?.shortLabel || selectedFamily
+                }.`
+              : `No hay partidos registrados para hoy (${formatMadridDate(`${effectiveTodayStr}T12:00:00Z`)}).`}
           </p>
-          <button
-            type="button"
-            onClick={() => {
-              userChangedTabRef.current = true;
-              setActiveTab('upcoming');
-            }}
-            className="px-3.5 py-2 bg-primary-container hover:bg-cta-hover text-white text-[11px] uppercase font-bold tracking-wider shadow-[2px_2px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
-          >
-            Ver Próximos Partidos
-          </button>
+          <div className="flex flex-wrap items-center justify-center gap-2">
+            {activeTab === 'today' && (
+              <button
+                type="button"
+                onClick={() => {
+                  userChangedTabRef.current = true;
+                  setActiveTab('upcoming');
+                }}
+                className="px-3.5 py-2 bg-primary-container hover:bg-cta-hover text-white text-[11px] uppercase font-bold tracking-wider shadow-[2px_2px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer"
+              >
+                Ver Próximos{selectedFamily !== 'ALL' ? ` de ${CLUB_CATEGORY_FAMILIES.find((f) => f.code === selectedFamily)?.shortLabel}` : ' Partidos'}
+              </button>
+            )}
+            {selectedFamily !== 'ALL' && (
+              <button
+                type="button"
+                onClick={() => {
+                  setSelectedFamily('ALL');
+                  setSelectedCategoryId('ALL');
+                }}
+                className="px-3.5 py-2 bg-surface-container-high hover:bg-surface-bright border border-white/15 text-white text-[11px] uppercase font-bold tracking-wider cursor-pointer"
+              >
+                Mostrar todas las categorías
+              </button>
+            )}
+          </div>
         </div>
       ) : (
         <div className="relative group/carousel">
@@ -790,13 +1290,13 @@ export default function HeroMatchesCarousel({
                     ) : isFinished ? (
                       <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
                         Final ·{' '}
-                        {match.dateStr === todayStr
+                        {match.dateStr === effectiveTodayStr
                           ? 'Hoy'
                           : formatMadridDate(match.matchDate, { day: 'numeric', month: 'short' })}
                       </span>
                     ) : (
                       <span className="text-[10px] font-semibold text-tertiary capitalize">
-                        {match.dateStr === todayStr
+                        {match.dateStr === effectiveTodayStr
                           ? 'Hoy'
                           : formatMadridDate(match.matchDate, {
                               weekday: 'short',

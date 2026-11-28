@@ -4,6 +4,41 @@ Este registro documenta el estado consolidado del proyecto y los cambios recient
 
 ---
 
+## 2026-11-28 (Rev. Actas Oficiales FAVB y AFADE) — Nuevas Plantillas, Cuerpo Técnico, Resultados y Clasificaciones
+
+* **Revisión Integral de Actas FAVB (`src/lib/favb-data.ts`)**:
+  * Consultadas `140` actas oficiales en `favoley.net` (`OK=140, FAIL=0`), actualizando **`138` partidos** (con parciales, árbitros, sedes y actas de convocatoria; partidos finalizados **`38 -> 77`**, `+39` nuevos resultados consolidados y evitando congelar directos `'LIVE'` en el catálogo estático).
+  * **Plantillas Canónicas (`FAVB_PLAYERS`: `159 -> 186` deportistas canónicos únicos, `+27` incorporaciones reales sin duplicados ni bajas)**:
+    * Poblado por primera vez desde acta oficial **Benjamín Femenino Rojo** (`team-bf-rojo`, `+9` jugadoras y `1` entrenador).
+    * Nuevas incorporaciones reales por actas en **Infantil Femenino Blanco** (`+7`), **Infantil Femenino Gris** (`+4`), **Juvenil Femenino Rojo** (`+2`), **Senior Masculino** (`+2`), **Cadete Femenino Rojo** (`+1`), **Cadete Femenino Negro** (`+1`) e **Infantil Femenino Rojo** (`+1`), además de **`132` deportistas** con recuento real de convocatorias y doblajes (`secondaryTeamIds` / `otherTeamCallUps`) actualizados sin tocar fichas internas de `intranet_athletes` / `player_census` en Neon.
+  * **Cuerpo Técnico (`FAVB_STAFF`: `29 -> 34`, `+5` técnicos nuevos en actas)** y actualización completa de las **`191` filas de clasificación FAVB** (`FAVB_STANDINGS`).
+* **Revisión Liga AFADE (`src/lib/afade-data.ts`)**:
+  * Actualizados los **`17` partidos** oficiales en `ligaafade.es` (partidos finalizados **`6 -> 9`**: `afade-2035-j5` Senior Fem, `afade-2041-j3` Juvenil Fem y `afade-2043-j3` Infantil Fem) junto a las **`18` filas de clasificación** (`AFADE_STANDINGS`).
+
+---
+
+## 2026-11-28 — Sincronización `LIVE`-first y Filtro por Categoría/Equipo en el Carrusel de Inicio
+
+* **Fusión completa SSR y Cliente con `/api/favb/sync` (`src/app/page.tsx`, `src/components/HeroMatchesCarousel.tsx`)**:
+  * Corregida la omisión de partidos reprogramados o no incluidos en la selección inicial del SSR: tanto `HomePage` como `mergeSyncedMatches` realizan ahora *upsert* completo contra todos los partidos del snapshot federativo en vivo y de `cdv_synced_matches_v8`, actualizando también `dateStr` y `matchDate` al refrescar marcadores individuales.
+  * Garantizada la visibilidad de todos los partidos `status === 'LIVE'` en la pestaña `Hoy` (con prioridad de ordenación `LIVE` -> `SCHEDULED` -> `FINISHED` -> `POSTPONED`/`CANCELLED` para que aparezcan en las primeras tarjetas a la izquierda) y auto-reposicionamiento cuando entra un nuevo directo.
+  * Ajustado el polling de marcadores individuales a lotes escalonados de máximo 6 partidos (`450ms` entre peticiones) priorizando directos y horarios cercanos + refresco periódico silencioso de `/api/favb/sync` cada 2 minutos para evitar ráfagas `429`.
+* **Filtro por Categoría y Equipo en el Carrusel (`src/components/HeroMatchesCarousel.tsx`)**:
+  * Añadida fila de filtrado por las 6 categorías principales (`Todas`, `Senior`, `Juvenil`, `Cadete`, `Infantil`, `Alevín`, `Benjamín`) con contadores dinámicos por pestaña (`Finalizados` / `Hoy` / `Próximos`), indicador pulsante rojo en categorías con partidos en juego, sub-filtro de equipo cuando una categoría tiene varios equipos con partidos activos y estado vacío contextualizado.
+
+---
+
+## 2026-11-27 (Rev. UX Firma por Email sin OTP) — Confirmación de Firma Clara, Botón `"Obtener código verificación"` y Flujo de 6 Dígitos
+
+* **Eliminación total de `"OTP"` en textos visibles (`src/app/inscripcion/page.tsx`, `src/app/autorizaciones/page.tsx`, `src/lib/email-otp.ts`, `src/lib/pdf-consent.ts`, `src/lib/consent-store.ts`, `src/app/api/intranet/registration/route.ts`, `src/app/api/consent/*/route.ts`, `src/app/privacidad/page.tsx`, `src/app/admin/consentimientos/page.tsx`)**:
+  * Sustituido el término técnico `"OTP"` en toda la interfaz, correos electrónicos, resguardos PDF y errores de API por lenguaje claro orientado a familias y deportistas (*"Confirmar Firma"*, *"clave de verificación al email"*, *"código de verificación"*, *"FIRMA DIGITAL"*), conservando intactos los identificadores internos de código, tablas SQL (`otp_challenges`), endpoints (`/api/consent/send-otp`) y sellado `OTP_EMAIL` en base de datos.
+* **Rediseño del bloque de firma por correo en `/inscripcion` y `/autorizaciones`**:
+  * Reestructurada la maquetación superior en `/inscripcion` Paso 2 con ancho flexible para título (`Confirmar Firma`) y descripción legible sin texto amontonado a la izquierda.
+  * Botón de solicitud en rojo corporativo principal (`bg-primary-container`) con texto corto **`Obtener código verificación`** antes de generar la clave (y botón secundario `Reenviar código` una vez enviada).
+  * Ocultado por completo el botón final de continuar/finalizar (`Verificar y Finalizar Inscripción` en `/inscripcion`, y envío en enlace directo / modal de `/autorizaciones`) hasta que la clave haya sido enviada y el usuario haya introducido los 6 dígitos completos.
+
+---
+
 ## 2026-11-27 — Simplificación de `/plantillas`, Entrenadores Completos y Estabilidad Mobile en Solicitudes
 
 * **Plantillas Públicas (`src/app/plantillas/page.tsx`, `src/app/api/favb/rosters/route.ts`, `src/lib/favb-scraper.ts`, `src/lib/favb-data.ts`)**:

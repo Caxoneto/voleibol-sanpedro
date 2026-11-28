@@ -49,7 +49,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'El servicio de verificación OTP por correo no está disponible temporalmente.',
+          error: 'El servicio de verificación por correo no está disponible temporalmente.',
         },
         { status: 503, headers: NO_STORE_HEADERS }
       );
@@ -100,7 +100,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Se requiere validar el código OTP de 6 dígitos para acceder al resguardo oficial.',
+          error: 'Se requiere validar el código de verificación de 6 dígitos para acceder al resguardo oficial.',
         },
         { status: 400, headers: NO_STORE_HEADERS }
       );
@@ -128,7 +128,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: otpCheck.error || 'El código OTP de verificación no es válido.',
+          error: otpCheck.error || 'El código de verificación no es válido.',
         },
         { status: 400, headers: NO_STORE_HEADERS }
       );

@@ -2110,7 +2110,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: `Demasiadas solicitudes de código OTP. Espera ${Math.ceil(rl.retryAfterSec / 60)} minutos.`,
+            error: `Demasiadas solicitudes de clave de verificación. Espera ${Math.ceil(rl.retryAfterSec / 60)} minutos.`,
           },
           { status: 429 }
         );
@@ -2240,7 +2240,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: 'Identificador temporal de inscripción no válido. Solicita de nuevo el código OTP.',
+            error: 'Identificador temporal de inscripción no válido. Pulsa de nuevo "Obtener código verificación".',
           },
           { status: 400 }
         );
@@ -2272,7 +2272,7 @@ export async function POST(req: NextRequest) {
         return NextResponse.json(
           {
             success: false,
-            error: otpCheck.error || 'El código OTP introducido no es válido o ha caducado.',
+            error: otpCheck.error || 'El código de verificación introducido no es válido o ha caducado.',
           },
           { status: 400 }
         );
@@ -2860,7 +2860,7 @@ export async function POST(req: NextRequest) {
               </div>
               <div style="padding: 24px; color: #18181b; font-size: 14px; line-height: 1.6;">
                 <p>Hola <strong>${escapeHtml(recipientName)}</strong>,</p>
-                <p>Confirmamos que hemos recibido correctamente ${isFamily ? 'las solicitudes de inscripción agrupadas bajo tu cuenta familiar' : `la solicitud de inscripción de <strong>${escapeHtml(emailItemsMeta[0].fullName)}</strong>`} junto con la verificación OTP y las autorizaciones RGPD:</p>
+                <p>Confirmamos que hemos recibido correctamente ${isFamily ? 'las solicitudes de inscripción agrupadas bajo tu cuenta familiar' : `la solicitud de inscripción de <strong>${escapeHtml(emailItemsMeta[0].fullName)}</strong>`} junto con la firma confirmada por email y las autorizaciones RGPD:</p>
                 <div style="background: #fffbeb; border: 1px solid #fde68a; border-radius: 8px; padding: 12px 16px; margin: 14px 0; color: #92400e;">
                   <strong>Estado actual:</strong> Pendiente de revisión y validación por el personal del club. Puedes consultar el seguimiento en cualquier momento entrando en <a href="${escapeHtml(accessUrl)}" style="color: #92400e; font-weight: bold;">Mi Club (/acceso)</a>.
                 </div>
@@ -3605,7 +3605,7 @@ export async function POST(req: NextRequest) {
             signedAtIso: staged.signedAtIso,
             signedAtFormatted,
             signatureMethod: 'OTP_EMAIL',
-            signatureMethodLabel: 'Firma Electrónica Simple (OTP Email + Trazo)',
+            signatureMethodLabel: 'Firma Electrónica Simple (Email + Trazo)',
             signatureData: staged.signatureData,
             consentImage: staged.consentImage,
             consentSocialMedia: staged.consentImage,
@@ -3700,7 +3700,7 @@ export async function POST(req: NextRequest) {
                 signedAtIso: cr.signed_at_iso,
                 signedAtFormatted,
                 signatureMethod: 'OTP_EMAIL',
-                signatureMethodLabel: 'Firma Electrónica Simple (OTP Email + Trazo)',
+                signatureMethodLabel: 'Firma Electrónica Simple (Email + Trazo)',
                 signatureData: decSig.value,
                 consentImage: Boolean(cr.consent_social_media || cr.consent_streaming || cr.consent_press),
                 consentSocialMedia: cr.consent_social_media,

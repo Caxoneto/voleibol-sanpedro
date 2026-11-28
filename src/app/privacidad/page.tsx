@@ -141,7 +141,7 @@ export default function PrivacidadPage() {
                   <span>Patrocinadores, Prensa y Seguridad del Portal</span>
                 </h3>
                 <p className="text-xs text-tertiary leading-relaxed">
-                  Atención de solicitudes de patrocinio deportivo y acreditaciones de prensa remitidas a través de los formularios del portal, así como el control técnico antifraude, verificación OTP por correo censado y limitación de tasa de peticiones en nuestros servicios digitales.
+                  Atención de solicitudes de patrocinio deportivo y acreditaciones de prensa remitidas a través de los formularios del portal, así como el control técnico antifraude, verificación con clave temporal por correo censado y limitación de tasa de peticiones en nuestros servicios digitales.
                 </p>
               </div>
             </div>
@@ -175,7 +175,7 @@ export default function PrivacidadPage() {
                 Carácter obligatorio o facultativo de los datos solicitados (Art. 13.2.e RGPD)
               </h3>
               <p className="text-xs text-tertiary leading-relaxed">
-                Los datos marcados como obligatorios en el censo y en los trámites de autorización (nombre completo, fecha de nacimiento, documento identificativo, datos y firma del representante legal en menores y correo censado para verificación OTP) son un <strong className="text-white">requisito legal y federativo necesario</strong> para tramitar la ficha deportiva o formalizar una autorización digital verificable; no aportarlos impide completar dicho trámite por vía electrónica (manteniéndose disponible la entrega presencial en secretaría). Por el contrario, el otorgamiento de autorizaciones de imagen promocional o de traslado en vehículos del club es <strong className="text-white">estrictamente voluntario</strong>: su denegación o revocación no impide en ningún caso la práctica deportiva del jugador en el club.
+                Los datos marcados como obligatorios en el censo y en los trámites de autorización (nombre completo, fecha de nacimiento, documento identificativo, datos y firma del representante legal en menores y correo censado para verificación por email) son un <strong className="text-white">requisito legal y federativo necesario</strong> para tramitar la ficha deportiva o formalizar una autorización digital verificable; no aportarlos impide completar dicho trámite por vía electrónica (manteniéndose disponible la entrega presencial en secretaría). Por el contrario, el otorgamiento de autorizaciones de imagen promocional o de traslado en vehículos del club es <strong className="text-white">estrictamente voluntario</strong>: su denegación o revocación no impide en ningún caso la práctica deportiva del jugador en el club.
               </p>
             </div>
           </div>
@@ -213,7 +213,7 @@ export default function PrivacidadPage() {
                   <strong className="text-white">Base de datos PostgreSQL (Neon):</strong> alojada íntegramente en el <strong className="text-white">Espacio Económico Europeo (Frankfurt, Alemania — región eu-central-1)</strong> bajo contrato de encargo de tratamiento (Art. 28 RGPD).
                 </li>
                 <li>
-                  <strong className="text-white">Correo institucional y códigos OTP (Zoho Mail EU):</strong> servicio operado desde centros de datos en la <strong className="text-white">Unión Europea</strong> bajo contrato de encargo de tratamiento (Art. 28 RGPD).
+                  <strong className="text-white">Correo institucional y claves de verificación (Zoho Mail EU):</strong> servicio operado desde centros de datos en la <strong className="text-white">Unión Europea</strong> bajo contrato de encargo de tratamiento (Art. 28 RGPD).
                 </li>
                 <li>
                   <strong className="text-white">Alojamiento web y funciones serverless (Netlify, Inc. — EE. UU. / red CDN global):</strong> las peticiones web y ejecuciones efímeras en servidor transitan por infraestructura de Netlify, entidad adherida al <strong className="text-white">Marco de Privacidad de Datos UE-EE. UU. (EU-U.S. Data Privacy Framework)</strong> y sujeta a <strong className="text-white">Cláusulas Contractuales Tipo (SCC)</strong> aprobadas por la Comisión Europea conforme a los Arts. 45 y 46 RGPD. Conforme al Art. 13.1.f RGPD, puedes consultar el marco de privacidad de Netlify en{' '}
@@ -306,9 +306,9 @@ export default function PrivacidadPage() {
                     <td className="p-3">Máximo <strong className="text-white">12 meses</strong> tras el cierre de la gestión sin formalización, salvo obligación contractual o legal ulterior.</td>
                   </tr>
                   <tr>
-                    <td className="p-3 font-semibold text-white">Registros técnicos de seguridad (OTP y tasa de uso)</td>
-                    <td className="p-3">15 minutos (validez del código OTP) / ventanas breves anti-abuso.</td>
-                    <td className="p-3">Purga automática en base de datos transcurridas 24 horas desde la expiración del reto OTP o expirada la ventana de tasa.</td>
+                    <td className="p-3 font-semibold text-white">Registros técnicos de seguridad (verificación por email y tasa de uso)</td>
+                    <td className="p-3">15 minutos (validez de la clave temporal de un solo uso) / ventanas breves anti-abuso.</td>
+                    <td className="p-3">Purga automática en base de datos transcurridas 24 horas desde la expiración de la clave o expirada la ventana de tasa.</td>
                   </tr>
                 </tbody>
               </table>
@@ -364,7 +364,7 @@ export default function PrivacidadPage() {
                     <Link href="/autorizaciones" className="text-primary font-bold hover:underline">
                       /autorizaciones
                     </Link>{' '}
-                    mediante verificación por código OTP enviado al correo censado (efectividad inmediata desde su registro).
+                    mediante clave temporal de verificación enviada al correo censado (efectividad inmediata desde su registro).
                   </p>
                   <p>
                     <strong className="text-white">2. Correo electrónico y postal:</strong> escribiendo a{' '}

@@ -749,7 +749,7 @@ function InscripcionContent() {
       const data = await res.json().catch(() => null);
 
       if (!res.ok || !data?.success) {
-        setStep2Error(data?.error || 'No se pudo enviar el código de verificación OTP.');
+        setStep2Error(data?.error || 'No se pudo enviar la clave de verificación al correo.');
         return;
       }
 
@@ -760,16 +760,16 @@ function InscripcionContent() {
 
       if (data.emailSent) {
         setOtpNotice(
-          `Código OTP de 6 dígitos enviado a ${email.trim().toLowerCase()} desde ${CLUB_INFO.contactEmail}.`
+          `Clave de verificación de 6 dígitos enviada a ${email.trim().toLowerCase()} desde ${CLUB_INFO.contactEmail}.`
         );
       } else {
         setOtpWarning(
           data.emailError ||
-            'El reto OTP fue generado, pero el servidor SMTP no pudo entregar el correo en este momento. Inténtalo de nuevo o contacta con Secretaría.'
+            'La clave de verificación se generó, pero el servidor de correo no pudo entregarla en este momento. Inténtalo de nuevo o contacta con Secretaría.'
         );
       }
     } catch {
-      setStep2Error('Error de conexión al enviar el código OTP de verificación.');
+      setStep2Error('Error de conexión al enviar el código de verificación.');
     } finally {
       setSendingOtp(false);
     }
@@ -831,13 +831,13 @@ function InscripcionContent() {
 
     if (!otpChallengeId || !draftPlayerId) {
       setStep2Error(
-        'Pulsa primero "Enviar código OTP de verificación" para confirmar tu correo electrónico.'
+        'Pulsa primero "Obtener código verificación" para confirmar tu firma por correo electrónico.'
       );
       return;
     }
 
     if (otpCode.trim().length !== 6) {
-      setStep2Error('Introduce el código OTP de 6 dígitos enviado a tu correo electrónico.');
+      setStep2Error('Introduce el código de verificación de 6 dígitos enviado a tu correo electrónico.');
       return;
     }
 
@@ -864,7 +864,7 @@ function InscripcionContent() {
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success || !data?.receipt) {
         setStep2Error(
-          data?.error || 'No se pudo completar la inscripción. Revisa tus datos y el código OTP.'
+          data?.error || 'No se pudo completar la inscripción. Revisa tus datos y el código de verificación.'
         );
         return;
       }
@@ -1020,7 +1020,7 @@ function InscripcionContent() {
           Inscripción y Autorización Oficial
         </h1>
         <p className="text-xs sm:text-sm text-tertiary max-w-2xl">
-          Completa tu alta, elige modalidad de cuota y firma con verificación OTP.
+          Completa tu alta, elige modalidad de cuota y confirma tu firma con clave de verificación al email.
         </p>
       </div>
 
@@ -1042,7 +1042,7 @@ function InscripcionContent() {
       <div className="grid grid-cols-3 gap-1.5 sm:gap-2 text-xs">
         {[
           { num: 1, label: '1. Datos y Acceso', icon: User },
-          { num: 2, label: '2. RGPD y Firma OTP', icon: FileCheck2 },
+          { num: 2, label: '2. RGPD y Firma', icon: FileCheck2 },
           { num: 3, label: '3. Resguardo PDF', icon: CheckCircle2 },
         ].map((item) => {
           const Icon = item.icon;
@@ -1694,7 +1694,7 @@ function InscripcionContent() {
                 </h2>
                 <p className="text-xs text-tertiary">
                   Será tu usuario de entrada a <strong className="text-white">/mi-club</strong> y la
-                  dirección donde recibirás el código de verificación OTP para firmar.
+                  dirección donde recibirás la clave de verificación para confirmar tu firma.
                 </p>
               </div>
             </div>
@@ -1837,7 +1837,7 @@ function InscripcionContent() {
       )}
 
       {/* ===================================================================== */}
-      {/* PASO 2: DOCUMENTO PRE-RELLENADO, RGPD Y FIRMA ELECTRÓNICA OTP         */}
+      {/* PASO 2: DOCUMENTO PRE-RELLENADO, RGPD Y FIRMA ELECTRÓNICA             */}
       {/* ===================================================================== */}
       {step === 2 && (
         <form
@@ -1858,7 +1858,7 @@ function InscripcionContent() {
                 <span>Volver a editar datos personales</span>
               </button>
               <h2 className="font-headline text-xl font-bold uppercase text-white">
-                Paso 2 · Autorizaciones Oficiales y Firma Electrónica OTP
+                Paso 2 · Autorizaciones Oficiales y Firma
               </h2>
               <p className="text-xs text-tertiary mt-0.5">
                 Documento pre-rellenado conforme al Protocolo Marco Junta de Andalucía, RGPD y LO 1/1982.
@@ -1873,7 +1873,7 @@ function InscripcionContent() {
             >
               <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" aria-hidden="true" />
               <span>
-                Ficha deportiva identificada en el club: al validar tu correo con el código OTP y
+                Ficha deportiva identificada en el club: al confirmar tu firma con la clave enviada a tu correo y
                 revisarse la solicitud, tu usuario quedará vinculado automáticamente a tu ficha
                 actual sin crear duplicados.
               </span>
@@ -1942,7 +1942,7 @@ function InscripcionContent() {
                   </span>
                 </p>
                 <p className="text-tertiary truncate">
-                  Email OTP: <strong className="text-on-surface">{email.trim().toLowerCase()}</strong>
+                  Email de firma: <strong className="text-on-surface">{email.trim().toLowerCase()}</strong>
                   {selectedPlan ? ` · Cuota: ${selectedPlan.planName}` : ''}
                 </p>
               </div>
@@ -2134,16 +2134,17 @@ function InscripcionContent() {
             />
           </div>
 
-          {/* Verificación OTP Email */}
-          <div className="bg-surface-container-low border border-primary-container/40 p-4 sm:p-5 space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-              <div>
-                <h3 className="font-headline text-base font-bold uppercase text-white">
-                  Verificación por Código OTP de 6 Dígitos
+          {/* Verificación de firma por correo electrónico */}
+          <div className="bg-surface-container-low border border-primary-container/40 p-4 sm:p-6 space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="min-w-0 flex-1 space-y-1">
+                <h3 className="font-headline text-base sm:text-lg font-bold uppercase text-white">
+                  Confirmar Firma
                 </h3>
-                <p className="text-xs text-tertiary">
-                  Para validar tu firma electrónica y crear tu usuario, solicita el código en{' '}
-                  <strong className="text-white">{email.trim().toLowerCase()}</strong>.
+                <p className="text-xs sm:text-sm text-tertiary leading-relaxed">
+                  Enviaremos una clave de verificación de 6 dígitos a tu email (
+                  <strong className="text-white break-all">{email.trim().toLowerCase()}</strong>) para
+                  confirmar la firma.
                 </p>
               </div>
 
@@ -2151,17 +2152,26 @@ function InscripcionContent() {
                 type="button"
                 disabled={sendingOtp || submittingFinal}
                 onClick={handleSendOtp}
-                className="w-full sm:w-auto max-w-full inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-surface-container-high hover:bg-surface-bright border border-primary-container/60 text-xs font-bold uppercase text-white cursor-pointer disabled:opacity-50 sm:shrink-0"
+                className={
+                  otpChallengeId
+                    ? 'w-full sm:w-auto px-4 py-2.5 bg-surface-container-high hover:bg-surface-bright border border-white/15 text-xs font-bold uppercase tracking-wider text-white inline-flex items-center justify-center gap-2 cursor-pointer disabled:opacity-50 shrink-0'
+                    : 'w-full sm:w-auto px-5 py-3 bg-primary-container hover:bg-cta-hover text-white font-bold text-xs sm:text-sm uppercase tracking-wider inline-flex items-center justify-center gap-2 shadow-[4px_4px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer disabled:opacity-45 shrink-0'
+                }
               >
                 {sendingOtp ? (
                   <Loader2 className="w-4 h-4 animate-spin shrink-0" aria-hidden="true" />
                 ) : (
-                  <Mail className="w-4 h-4 text-primary shrink-0" aria-hidden="true" />
+                  <Mail
+                    className={`w-4 h-4 shrink-0 ${otpChallengeId ? 'text-primary' : 'text-white'}`}
+                    aria-hidden="true"
+                  />
                 )}
-                <span className="min-w-0 whitespace-normal break-words text-center leading-snug">
-                  {otpChallengeId
-                    ? 'Reenviar código OTP'
-                    : `Enviar código OTP de verificación a ${email.trim().toLowerCase()}`}
+                <span className="whitespace-nowrap">
+                  {sendingOtp
+                    ? 'Enviando código...'
+                    : otpChallengeId
+                    ? 'Reenviar código'
+                    : 'Obtener código verificación'}
                 </span>
               </button>
             </div>
@@ -2189,7 +2199,7 @@ function InscripcionContent() {
             {otpChallengeId && (
               <div className="space-y-3 pt-1">
                 <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-tertiary">
-                  <span>Validez del código OTP:</span>
+                  <span>Validez de la clave de verificación:</span>
                   {otpRemainingSec > 0 ? (
                     <strong className="text-emerald-400 font-mono">
                       {Math.floor(otpRemainingSec / 60)}:
@@ -2205,7 +2215,7 @@ function InscripcionContent() {
                     htmlFor="reg-otp-input"
                     className="block text-xs font-bold uppercase text-white mb-1.5"
                   >
-                    Introduce el código OTP de 6 dígitos <span className="text-primary">*</span>
+                    Introduce el código de verificación (6 dígitos) <span className="text-primary">*</span>
                   </label>
                   <input
                     id="reg-otp-input"
@@ -2232,23 +2242,25 @@ function InscripcionContent() {
             </div>
           )}
 
-          <button
-            type="submit"
-            disabled={submittingFinal || !otpChallengeId || otpCode.trim().length !== 6}
-            className="w-full py-3.5 px-5 bg-primary-container hover:bg-cta-hover text-white font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[4px_4px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer disabled:opacity-45"
-          >
-            {submittingFinal ? (
-              <>
-                <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                <span>Verificando OTP y registrando solicitud...</span>
-              </>
-            ) : (
-              <>
-                <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                <span>Verificar OTP y Finalizar Inscripción</span>
-              </>
-            )}
-          </button>
+          {Boolean(otpChallengeId && otpCode.trim().length === 6) && (
+            <button
+              type="submit"
+              disabled={submittingFinal}
+              className="w-full py-3.5 px-5 bg-primary-container hover:bg-cta-hover text-white font-bold text-sm uppercase tracking-wider flex items-center justify-center gap-2 shadow-[4px_4px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] cursor-pointer disabled:opacity-45"
+            >
+              {submittingFinal ? (
+                <>
+                  <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                  <span>Verificando código y finalizando inscripción...</span>
+                </>
+              ) : (
+                <>
+                  <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                  <span>Verificar y Finalizar Inscripción</span>
+                </>
+              )}
+            </button>
+          )}
         </form>
       )}
 

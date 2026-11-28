@@ -1382,7 +1382,7 @@ export default function AdminConsentimientosPage() {
         p.isSigned ? (p.integrityVerified === false ? 'ALERTA_INTEGRIDAD' : 'VERIFICADO') : '',
         p.isSigned
           ? p.signatureMethod === 'OTP_EMAIL'
-            ? 'DIGITAL + OTP'
+            ? 'FIRMA DIGITAL'
             : p.signatureMethod === 'PRESENCIAL'
               ? 'PRESENCIAL'
               : 'DIGITAL WEB'
@@ -2500,7 +2500,7 @@ export default function AdminConsentimientosPage() {
                           {p.isSigned ? (
                             p.signatureMethod === 'OTP_EMAIL' ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider bg-cyan-950/70 border border-cyan-500/40 text-cyan-200 whitespace-nowrap">
-                                DIGITAL + OTP
+                                FIRMA DIGITAL
                               </span>
                             ) : p.signatureMethod === 'PRESENCIAL' ? (
                               <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-none text-[10px] font-bold uppercase tracking-wider bg-amber-950/70 border border-amber-500/40 text-amber-200 whitespace-nowrap">
@@ -2739,7 +2739,7 @@ export default function AdminConsentimientosPage() {
 
                     <div>
                       <label htmlFor="prefill-email" className="block text-[11px] font-bold text-white/80 uppercase tracking-wider mb-1">
-                        Correo Electrónico (Censo OTP)
+                        Correo Electrónico (Censo)
                       </label>
                       <input
                         id="prefill-email"

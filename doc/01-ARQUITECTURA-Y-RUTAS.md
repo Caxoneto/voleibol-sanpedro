@@ -17,7 +17,7 @@ src/
 ### Públicas
 | Ruta | Archivo | Función |
 | :--- | :--- | :--- |
-| `/` | `src/app/page.tsx` | Portada oficial: Hero con partidos en directo/próximos, carrusel, resumen de competición y patrocinadores. |
+| `/` | `src/app/page.tsx` | Portada oficial: Hero con partidos en directo/próximos, carrusel con fusión completa en vivo (`LIVE`-first), filtro rápido por categoría/equipo (`HeroMatchesCarousel`), resumen de competición y patrocinadores. |
 | `/partidos` | `src/app/partidos/page.tsx` | Resultados y próximos partidos FAVB/AFADE con polling escalonado y modal de acta. |
 | `/calendario` | `src/app/calendario/page.tsx` | Calendario de jornada/temporada con badge `LIVE`, descarga `.ics` y acceso a actas. |
 | `/clasificacion` | `src/app/clasificacion/page.tsx` | Clasificaciones oficiales FAVB por categoría y reglas de clasificación. |

@@ -45,29 +45,62 @@ export default async function HomePage() {
   const nowDate = new Date();
   const nowMs = nowDate.getTime();
   const todayStr = formatMadridDateString(nowDate);
+  const yesterdayStr = formatMadridDateString(new Date(nowMs - 24 * 60 * 60 * 1000));
+  const tomorrowStr = formatMadridDateString(new Date(nowMs + 24 * 60 * 60 * 1000));
 
-  const matches = [...INITIAL_MATCHES]
-    .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime())
-    .map((m) => {
-      const live = liveMap.get(m.id);
-      const videoUrl = recordings[m.id] || m.videoUrl;
-      if (!live) return { ...m, videoUrl };
-      return {
-        ...m,
-        homeTeamName: live.homeTeam || m.homeTeamName,
-        awayTeamName: live.awayTeam || m.awayTeamName,
-        isClubHome: live.isClubHome ?? m.isClubHome,
-        matchDate: live.matchDate || m.matchDate,
-        venueName: live.venue || m.venueName,
-        status: live.status,
-        statusText: live.statusText ?? m.statusText,
-        homeScore: live.homeScore ?? m.homeScore,
-        awayScore: live.awayScore ?? m.awayScore,
-        setScores: live.setScores && live.setScores.length > 0 ? live.setScores : m.setScores,
-        currentSetScore: live.currentSetScore,
-        videoUrl,
-      };
+  const seenMatchIds = new Set<string>();
+  const mergedMatches = INITIAL_MATCHES.map((m) => {
+    seenMatchIds.add(m.id);
+    const live = liveMap.get(m.id);
+    const videoUrl = recordings[m.id] || m.videoUrl;
+    if (!live) return { ...m, videoUrl };
+    return {
+      ...m,
+      homeTeamName: live.homeTeam || m.homeTeamName,
+      awayTeamName: live.awayTeam || m.awayTeamName,
+      isClubHome: live.isClubHome ?? m.isClubHome,
+      matchDate: live.matchDate || m.matchDate,
+      venueName: live.venue || m.venueName,
+      status: live.status,
+      statusText: live.statusText ?? m.statusText,
+      homeScore: live.homeScore ?? m.homeScore,
+      awayScore: live.awayScore ?? m.awayScore,
+      setScores: live.setScores && live.setScores.length > 0 ? live.setScores : m.setScores,
+      currentSetScore: live.currentSetScore,
+      videoUrl,
+    };
+  });
+
+  // Incorporar también partidos presentes en el snapshot en vivo pero ausentes en el baseline estático
+  for (const live of syncedData.matches) {
+    if (seenMatchIds.has(live.id)) continue;
+    seenMatchIds.add(live.id);
+    const resolvedTeamId =
+      live.teamId ||
+      teams.find((t) => t.categoryId === live.categoryId)?.id ||
+      'team-sf';
+    mergedMatches.push({
+      id: live.id,
+      teamId: resolvedTeamId,
+      round: live.round,
+      homeTeamName: live.homeTeam,
+      awayTeamName: live.awayTeam,
+      isClubHome: live.isClubHome,
+      matchDate: live.matchDate,
+      venueName: live.venue,
+      status: live.status,
+      statusText: live.statusText,
+      homeScore: live.homeScore,
+      awayScore: live.awayScore,
+      setScores: live.setScores || [],
+      currentSetScore: live.currentSetScore,
+      videoUrl: recordings[live.id],
     });
+  }
+
+  const matches = mergedMatches.sort(
+    (a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime()
+  );
 
   // Seleccionar el partido destacado entre los partidos EN JUEGO (LIVE) o el PRÓXIMO pendiente (SCHEDULED) más cercano (excluyendo descanso y aplazados)
   const pendingMatches = matches
@@ -138,19 +171,29 @@ export default async function HomePage() {
     }
   };
 
-  // 1) Todos los de hoy y todos los en directo
+  // 1) Todos los partidos EN VIVO, todos los de hoy y no finalizados en la ventana [ayer, mañana]
   for (const item of allCarouselCandidates) {
-    if (item.status === 'LIVE' || item.dateStr === todayStr) {
+    const inNearWindow =
+      item.status !== 'FINISHED' && item.dateStr >= yesterdayStr && item.dateStr <= tomorrowStr;
+    if (item.status === 'LIVE' || item.dateStr === todayStr || inNearWindow) {
       pushCarouselMatch(item);
     }
   }
 
-  // 2) Últimos 8 finalizados más recientes
-  const recentFinishedCandidates = allCarouselCandidates
+  // 2) Últimos 12 finalizados globales + al menos 1 finalizado reciente por categoría
+  const allFinishedDesc = allCarouselCandidates
     .filter((item) => item.status === 'FINISHED')
-    .sort((a, b) => new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime())
-    .slice(0, 8);
-  recentFinishedCandidates.forEach(pushCarouselMatch);
+    .sort((a, b) => new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime());
+
+  allFinishedDesc.slice(0, 12).forEach(pushCarouselMatch);
+
+  const finishedPerCategory = new Set<string>();
+  for (const item of allFinishedDesc) {
+    if (!finishedPerCategory.has(item.categoryId)) {
+      finishedPerCategory.add(item.categoryId);
+      pushCarouselMatch(item);
+    }
+  }
 
   // 3) Hasta 2 próximos partidos programados por categoría
   const upcomingPerCategory = new Map<string, number>();
@@ -167,7 +210,7 @@ export default async function HomePage() {
   return (
     <div className="w-full flex flex-col">
       {/* Hero Section */}
-      <section className="relative w-full overflow-hidden bg-surface-container-lowest pt-2 pb-6 sm:pt-4 sm:pb-8 flex flex-col justify-start">
+      <section className="relative w-full overflow-clip bg-surface-container-lowest pt-2 pb-6 sm:pt-4 sm:pb-8 flex flex-col justify-start">
         {/* Background Image with Priority Discovery for LCP */}
         <Image
           src="/images/hero-spike.png"
@@ -184,7 +227,7 @@ export default async function HomePage() {
         {/* Stadium Crimson Aura */}
         <div className="absolute -top-32 left-1/4 w-96 h-96 bg-primary-container/25 rounded-full blur-[140px] pointer-events-none animate-pulse-aura" />
 
-        <div className="relative max-w-7xl mx-auto px-4 lg:px-8 pt-2 pb-2 sm:pt-3 sm:pb-4 flex flex-col justify-start w-full">
+        <div className="relative max-w-7xl mx-auto px-4 lg:px-8 pt-2 pb-2 sm:pt-3 sm:pb-4 flex flex-col justify-start w-full min-w-0">
           {/* Cabecera Hero + Emblema Oficial "Yo Voley... ¿y tú?" + Promoción Lotería de Navidad */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
             <div className="max-w-2xl lg:max-w-3xl">

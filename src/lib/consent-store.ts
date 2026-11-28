@@ -396,7 +396,7 @@ export function getTeamNameById(teamId: string): string {
 }
 
 export function getSignatureMethodLabel(method?: string | null): string {
-  if (method === 'OTP_EMAIL') return 'Firma Electrónica Simple (OTP Email + Trazo)';
+  if (method === 'OTP_EMAIL') return 'Firma Electrónica Simple (Email + Trazo)';
   if (method === 'PRESENCIAL') return 'Firma Presencial en Papel';
   return 'Firma Electrónica Simple Web';
 }
@@ -1431,7 +1431,7 @@ export async function submitPlayerConsent(
         success: false,
         statusCode: 400,
         error:
-          'No consta correo electrónico en el censo para verificar por OTP. Solicita el alta en secretaría (info@voleibolsanpedro.es) o utiliza el impreso presencial.',
+          'No consta correo electrónico en el censo para enviar la clave de verificación. Solicita el alta en secretaría (info@voleibolsanpedro.es) o utiliza el impreso presencial.',
       };
     }
 
@@ -1439,7 +1439,7 @@ export async function submitPlayerConsent(
       return {
         success: false,
         statusCode: 503,
-        error: 'El servicio de verificación OTP por correo (SMTP) no está disponible temporalmente.',
+        error: 'El servicio de verificación por correo (SMTP) no está disponible temporalmente.',
       };
     }
 
@@ -1455,7 +1455,7 @@ export async function submitPlayerConsent(
         return {
           success: false,
           statusCode: 400,
-          error: otpCheck.error || 'El código OTP de verificación no es válido.',
+          error: otpCheck.error || 'El código de verificación no es válido.',
         };
       }
       verifiedOtpChallengeId = payload.otpChallengeId.trim();
@@ -1475,7 +1475,7 @@ export async function submitPlayerConsent(
         return {
           success: false,
           statusCode: 400,
-          error: 'Tu verificación OTP ha caducado (máx. 15 min). Solicita un nuevo código OTP para confirmar tu firma.',
+          error: 'Tu clave de verificación ha caducado (máx. 15 min). Solicita un nuevo código para confirmar tu firma.',
         };
       }
       verifiedOtpChallengeId = tokenCheck.preVerifiedOtpChallengeId;
@@ -1484,7 +1484,7 @@ export async function submitPlayerConsent(
       return {
         success: false,
         statusCode: 400,
-        error: 'Es obligatorio validar el código OTP de 6 dígitos enviado al correo censado.',
+        error: 'Es obligatorio validar el código de verificación de 6 dígitos enviado al correo censado.',
       };
     }
 
@@ -1517,7 +1517,7 @@ export async function submitPlayerConsent(
       success: false,
       statusCode: 409,
       error:
-        'Ya existe una autorización vigente (ACTIVE) para este deportista. Debes revocarla previamente mediante OTP antes de registrar una nueva.',
+        'Ya existe una autorización vigente (ACTIVE) para este deportista. Debes revocarla previamente mediante verificación por correo antes de registrar una nueva.',
     };
   }
 
@@ -2191,7 +2191,7 @@ export async function revokePlayerConsentByOtp(params: {
     return {
       success: false,
       statusCode: 400,
-      error: otpCheck.error || 'El código OTP no es válido.',
+      error: otpCheck.error || 'El código de verificación no es válido.',
     };
   }
 
@@ -3835,7 +3835,7 @@ export async function unlockDirectConsentWithFactor(
       valid: false,
       statusCode: 400,
       error:
-        'Esta ficha aún no dispone de un correo electrónico validado en el censo para verificar el acceso mediante código OTP.',
+        'Esta ficha aún no dispone de un correo electrónico validado en el censo para verificar el acceso mediante clave al correo.',
     };
   }
 
@@ -3860,7 +3860,7 @@ export async function unlockDirectConsentWithFactor(
     return {
       valid: false,
       statusCode: 400,
-      error: 'Introduce el código OTP de 6 dígitos enviado a tu correo electrónico para continuar.',
+      error: 'Introduce el código de verificación de 6 dígitos enviado a tu correo electrónico para continuar.',
     };
   }
 
@@ -3876,7 +3876,7 @@ export async function unlockDirectConsentWithFactor(
     return {
       valid: false,
       statusCode: 403,
-      error: otpRes.error || 'El código OTP introducido no es correcto o ha caducado.',
+      error: otpRes.error || 'El código de verificación introducido no es correcto o ha caducado.',
     };
   }
 

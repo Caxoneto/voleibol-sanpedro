@@ -41,7 +41,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Demasiadas solicitudes de códigos OTP. Espera unos minutos antes de solicitar otro.',
+          error: 'Demasiadas solicitudes de claves de verificación. Espera unos minutos antes de solicitar otra.',
         },
         {
           status: 429,
@@ -124,7 +124,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Se ha alcanzado el máximo de códigos OTP enviados para este deportista. Espera unos minutos.',
+          error: 'Se ha alcanzado el máximo de claves de verificación enviadas para este deportista. Espera unos minutos.',
         },
         {
           status: 429,
@@ -141,7 +141,7 @@ export async function POST(req: NextRequest) {
         {
           success: false,
           smtpConfigured: false,
-          error: 'El envío SMTP de códigos OTP no está disponible temporalmente en el servidor.',
+          error: 'El envío de claves de verificación por correo no está disponible temporalmente en el servidor.',
         },
         { status: 503, headers: NO_STORE_HEADERS }
       );
@@ -206,7 +206,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Base de datos no disponible temporalmente para emitir el código OTP.',
+          error: 'Base de datos no disponible temporalmente para emitir el código de verificación.',
         },
         { status: 503, headers: NO_STORE_HEADERS }
       );

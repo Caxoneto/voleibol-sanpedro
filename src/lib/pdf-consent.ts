@@ -170,7 +170,7 @@ export function generateConsentPdf(data: ConsentPdfData): jsPDF {
 
   const methodLabel =
     data.signatureMethod === 'OTP_EMAIL'
-      ? 'Firma Electrónica Simple (OTP + Trazo + HMAC-SHA256 · Art. 3.10 y 25.1 eIDAS)'
+      ? 'Firma Electrónica Simple (Email verificado + Trazo + HMAC-SHA256 · eIDAS)'
       : data.signatureMethod === 'PRESENCIAL'
       ? 'Firma Manuscrita Presencial (Secretaría del Club)'
       : 'Portal Oficial Web (Firma Electrónica Simple · Reg. eIDAS 910/2014)';
@@ -466,7 +466,7 @@ export function generateConsentPdf(data: ConsentPdfData): jsPDF {
   y += 2.8;
 
   const rgpdText =
-    `Responsable: SAN PEDRO C.D VOLEIBOL (${CLUB_INFO.name}) · CIF: ${CLUB_INFO.cif} · ${CLUB_INFO.officialAddress} · ${CLUB_INFO.contactEmail}. Finalidades y Base Jurídica: Gestión federativa y administrativa (Art. 6.1.b y 6.1.c RGPD; Ley 5/2016; LOPIVI; Arts. 154-156 CC), y tanto la captación/difusión no lucrativa de imágenes deportivas como los desplazamientos oficiales basados únicamente en el consentimiento expreso y voluntario (Art. 6.1.a RGPD, Art. 7 LOPDGDD, LO 1/1982; denegarlas no impide la práctica deportiva, Art. 13.2.e RGPD). Destinatarios y Encargados: FAVB/RFEVB, Liga AFADE, aseguradora deportiva obligatoria y Patronato Municipal de Deportes de Marbella (prohibida la cesión comercial); Neon Frankfurt (UE), Zoho Mail (UE) y Netlify Inc. (EE. UU., DPF/SCC). Conservación: Vigencia deportiva y bloqueo legal durante 4-5 años tras la baja o mayoría de edad (Art. 9.5 LO 1/1982, Art. 1964 CC y Art. 32 LOPDGDD) con supresión o crypto-shredding posterior. Derechos y Revocación: Acceso, rectificación, supresión, limitación, portabilidad, oposición (incluida oposición personal del mayor de 14 años) y retirada sin efecto retroactivo en el portal OTP o vía ${CLUB_INFO.contactEmail}, y reclamación ante la AEPD (www.aepd.es).`;
+    `Responsable: SAN PEDRO C.D VOLEIBOL (${CLUB_INFO.name}) · CIF: ${CLUB_INFO.cif} · ${CLUB_INFO.officialAddress} · ${CLUB_INFO.contactEmail}. Finalidades y Base Jurídica: Gestión federativa y administrativa (Art. 6.1.b y 6.1.c RGPD; Ley 5/2016; LOPIVI; Arts. 154-156 CC), y tanto la captación/difusión no lucrativa de imágenes deportivas como los desplazamientos oficiales basados únicamente en el consentimiento expreso y voluntario (Art. 6.1.a RGPD, Art. 7 LOPDGDD, LO 1/1982; denegarlas no impide la práctica deportiva, Art. 13.2.e RGPD). Destinatarios y Encargados: FAVB/RFEVB, Liga AFADE, aseguradora deportiva obligatoria y Patronato Municipal de Deportes de Marbella (prohibida la cesión comercial); Neon Frankfurt (UE), Zoho Mail (UE) y Netlify Inc. (EE. UU., DPF/SCC). Conservación: Vigencia deportiva y bloqueo legal durante 4-5 años tras la baja o mayoría de edad (Art. 9.5 LO 1/1982, Art. 1964 CC y Art. 32 LOPDGDD) con supresión o crypto-shredding posterior. Derechos y Revocación: Acceso, rectificación, supresión, limitación, portabilidad, oposición (incluida oposición personal del mayor de 14 años) y retirada sin efecto retroactivo en el portal web o vía ${CLUB_INFO.contactEmail}, y reclamación ante la AEPD (www.aepd.es).`;
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(6.2);
@@ -674,7 +674,7 @@ export function generateConsentPdf(data: ConsentPdfData): jsPDF {
     const secLine = doc.splitTextToSize(
       isPresencial
         ? 'Hoja física firmada a mano custodiada en Secretaría del Club e indexada con sello HMAC-SHA256.'
-        : 'Firma Electrónica Simple (OTP al correo + trazo + HMAC-SHA256) conforme Art. 3.10 y 25.1 eIDAS.',
+        : 'Firma Electrónica Simple (clave al correo + trazo + HMAC-SHA256) conforme Art. 3.10 y 25.1 eIDAS.',
       metaInnerW
     );
     doc.text(secLine, metaX + 3, metaY);

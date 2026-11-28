@@ -721,13 +721,13 @@ function AutorizacionesContent() {
         `Código de 6 dígitos enviado a ${data.maskedEmail || maskedContactEmail} desde ${CLUB_INFO.contactEmail}.`
       );
     } catch {
-      setDirectUnlockError('Error de conexión al enviar el código OTP.');
+      setDirectUnlockError('Error de conexión al enviar la clave de verificación.');
     } finally {
       setIsSendingDirectOtp(false);
     }
   };
 
-  // Paso 1B: En enlace directo, Continuar envía OTP o valida para acceder / consultar resguardo / revocar
+  // Paso 1B: En enlace directo, Continuar envía código o valida para acceder / consultar resguardo / revocar
   const handleUnlockDirectToken = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!directTokenParam || !verifiedPlayer) return;
@@ -739,7 +739,7 @@ function AutorizacionesContent() {
     }
 
     if (directOtpCode.trim().length !== 6) {
-      setDirectUnlockError('Introduce el código OTP de 6 dígitos enviado a tu correo electrónico.');
+      setDirectUnlockError('Introduce el código de verificación de 6 dígitos enviado a tu correo electrónico.');
       return;
     }
 
@@ -758,7 +758,7 @@ function AutorizacionesContent() {
         });
         const revData = await revRes.json().catch(() => null);
         if (!revRes.ok || !revData?.success || !revData?.verificationToken) {
-          setDirectUnlockError(revData?.error || 'El código OTP introducido no es válido o ha caducado.');
+          setDirectUnlockError(revData?.error || 'El código de verificación introducido no es válido o ha caducado.');
           return;
         }
 
@@ -796,7 +796,7 @@ function AutorizacionesContent() {
       });
       const data = await res.json().catch(() => null);
       if (!res.ok || !data?.success) {
-        setDirectUnlockError(data?.error || 'El código OTP introducido no es válido o ha caducado.');
+        setDirectUnlockError(data?.error || 'El código de verificación introducido no es válido o ha caducado.');
         return;
       }
 
@@ -878,7 +878,7 @@ function AutorizacionesContent() {
           `Código de 6 dígitos enviado a ${data.maskedEmail || maskedContactEmail} desde ${CLUB_INFO.contactEmail}.`
         );
       } catch {
-        setOtpError('Error de conexión al solicitar el código OTP.');
+        setOtpError('Error de conexión al solicitar la clave de verificación.');
       } finally {
         setIsSendingOtp(false);
       }
@@ -945,7 +945,7 @@ function AutorizacionesContent() {
       return {
         ok: false,
         status: res.status,
-        error: data?.error || 'No se pudo completar el registro. Verifica tus datos o el código OTP.',
+        error: data?.error || 'No se pudo completar el registro. Verifica tus datos o el código de verificación.',
       };
     }
 
@@ -1027,14 +1027,18 @@ function AutorizacionesContent() {
               setDirectOtpCode('');
               setDirectOtpSentMsg(null);
               setDirectUnlockError(
-                'Tu sesión de verificación caducó (20 min). Pulsa Continuar para validar un nuevo código OTP.'
+                'Tu sesión de verificación caducó (20 min). Solicita una nueva clave de verificación para continuar.'
               );
               setStep(1);
             } else {
               setVerifyError('Tu sesión de verificación caducó. Vuelve a validar tu identidad.');
               setStep(1);
             }
-          } else if (submitRes.error?.toLowerCase().includes('otp')) {
+          } else if (
+            submitRes.error?.toLowerCase().includes('otp') ||
+            submitRes.error?.toLowerCase().includes('código') ||
+            submitRes.error?.toLowerCase().includes('verificación')
+          ) {
             setDirectOtpVerifiedSession(false);
             await openOtpModal('SIGN');
           } else {
@@ -1072,7 +1076,7 @@ function AutorizacionesContent() {
           otpCode: otpCode.trim(),
         });
         if (!submitRes.ok) {
-          setOtpError(submitRes.error || 'No se pudo completar el registro. Verifica el código OTP.');
+          setOtpError(submitRes.error || 'No se pudo completar el registro. Verifica el código de verificación.');
         }
         return;
       }
@@ -1204,7 +1208,7 @@ function AutorizacionesContent() {
         setStep(1);
       }
     } catch {
-      setOtpError('Error de conexión al validar el código OTP.');
+      setOtpError('Error de conexión al validar el código de verificación.');
     } finally {
       setIsConfirmingOtp(false);
     }
@@ -1376,8 +1380,8 @@ function AutorizacionesContent() {
               )}
               {hasCensusEmail && !directOtpChallengeId && !alreadySignedData && (
                 <p className="text-tertiary leading-relaxed pt-1 border-t border-white/10">
-                  Al pulsar <strong className="text-white">Continuar</strong> enviaremos un código de seguridad (OTP) de 6 dígitos a tu correo desde{' '}
-                  <strong className="text-primary font-mono">{CLUB_INFO.contactEmail}</strong> para proteger tus datos y autorizar la firma.
+                  Enviaremos una clave de verificación de 6 dígitos a tu correo desde{' '}
+                  <strong className="text-primary font-mono">{CLUB_INFO.contactEmail}</strong> para confirmar tu identidad y autorizar la firma.
                 </p>
               )}
               {alreadySignedData && (
@@ -1401,7 +1405,7 @@ function AutorizacionesContent() {
                 <div className="flex items-start gap-2">
                   <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
                   <p className="leading-relaxed">
-                    Esta ficha aún no dispone de correo electrónico validado en el censo para recibir el código OTP de firma digital. Escribe a{' '}
+                    Esta ficha aún no dispone de correo electrónico validado en el censo para recibir la clave de verificación para firmar digitalmente. Escribe a{' '}
                     <a href={`mailto:${CLUB_INFO.contactEmail}`} className="underline font-bold text-white">
                       {CLUB_INFO.contactEmail}
                     </a>{' '}
@@ -1461,7 +1465,7 @@ function AutorizacionesContent() {
                   <div className="space-y-3 p-4 bg-surface-container-low/70 border border-white/10 rounded-none">
                     {directSignedActionMode === 'REVOKE' && (
                       <div className="p-2.5 bg-amber-950/50 border border-amber-500/40 rounded-none text-xs text-amber-200 leading-relaxed">
-                        <strong>Revocación activa (Art. 7.3 RGPD):</strong> al confirmar el código OTP anularás el consentimiento vigente para formalizar uno nuevo a continuación.
+                        <strong>Revocación activa (Art. 7.3 RGPD):</strong> al confirmar el código de verificación anularás el consentimiento vigente para formalizar uno nuevo a continuación.
                       </div>
                     )}
                     {directOtpSentMsg && (
@@ -1481,7 +1485,7 @@ function AutorizacionesContent() {
                     </div>
                     <div>
                       <label htmlFor="direct-otp-code" className="block text-xs font-bold text-white uppercase tracking-wider mb-1.5 text-center">
-                        Introduce el código OTP de 6 dígitos
+                        Introduce el código de verificación (6 dígitos)
                       </label>
                       <input
                         id="direct-otp-code"
@@ -1518,7 +1522,7 @@ function AutorizacionesContent() {
                         onClick={() => handleSendDirectUnlockOtp()}
                         className="text-xs text-primary hover:underline font-semibold cursor-pointer disabled:opacity-40"
                       >
-                        {isSendingDirectOtp ? 'Reenviando código...' : 'Reenviar código OTP'}
+                        {isSendingDirectOtp ? 'Reenviando código...' : 'Reenviar código'}
                       </button>
                     </div>
                   </div>
@@ -1531,37 +1535,48 @@ function AutorizacionesContent() {
                   </div>
                 )}
 
-                <button
-                  type="submit"
-                  disabled={
-                    isSendingDirectOtp ||
-                    isUnlockingDirect ||
-                    (Boolean(directOtpChallengeId) && directOtpCode.trim().length !== 6)
-                  }
-                  className="w-full py-3.5 bg-primary-container hover:bg-cta-hover active:translate-x-[1px] active:translate-y-[1px] text-white font-bold text-sm uppercase tracking-wider rounded-none transition-colors flex items-center justify-center gap-2 disabled:opacity-50 cursor-pointer"
-                >
-                  {isSendingDirectOtp ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Enviando código OTP...</span>
-                    </>
-                  ) : isUnlockingDirect ? (
-                    <>
-                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                      <span>Validando código...</span>
-                    </>
-                  ) : directSignedActionMode === 'REVOKE' && directOtpChallengeId ? (
-                    <>
-                      <RotateCcw className="w-4 h-4" aria-hidden="true" />
-                      <span>Confirmar revocación y firmar</span>
-                    </>
-                  ) : (
-                    <>
-                      <span>Continuar</span>
-                      <ArrowRight className="w-4 h-4" aria-hidden="true" />
-                    </>
-                  )}
-                </button>
+                {!directOtpChallengeId ? (
+                  <button
+                    type="submit"
+                    disabled={isSendingDirectOtp || isUnlockingDirect}
+                    className="w-full py-3.5 bg-primary-container hover:bg-cta-hover active:translate-x-[1px] active:translate-y-[1px] text-white font-bold text-sm uppercase tracking-wider rounded-none transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-brutal-dark cursor-pointer"
+                  >
+                    {isSendingDirectOtp ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Enviando código...</span>
+                      </>
+                    ) : (
+                      <>
+                        <Mail className="w-4 h-4" aria-hidden="true" />
+                        <span>Obtener código verificación</span>
+                      </>
+                    )}
+                  </button>
+                ) : directOtpCode.trim().length === 6 ? (
+                  <button
+                    type="submit"
+                    disabled={isSendingDirectOtp || isUnlockingDirect}
+                    className="w-full py-3.5 bg-primary-container hover:bg-cta-hover active:translate-x-[1px] active:translate-y-[1px] text-white font-bold text-sm uppercase tracking-wider rounded-none transition-colors flex items-center justify-center gap-2 disabled:opacity-50 shadow-brutal-dark cursor-pointer"
+                  >
+                    {isUnlockingDirect ? (
+                      <>
+                        <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                        <span>Validando código...</span>
+                      </>
+                    ) : directSignedActionMode === 'REVOKE' ? (
+                      <>
+                        <RotateCcw className="w-4 h-4" aria-hidden="true" />
+                        <span>Confirmar revocación y firmar</span>
+                      </>
+                    ) : (
+                      <>
+                        <span>Continuar</span>
+                        <ArrowRight className="w-4 h-4" aria-hidden="true" />
+                      </>
+                    )}
+                  </button>
+                ) : null}
               </form>
             )}
           </div>
@@ -1918,7 +1933,7 @@ function AutorizacionesContent() {
                     <strong className="text-white">Finalidades:</strong> (1) Gestión administrativa, federativa (FAVB/AFADE) y desplazamientos oficiales del deportista; (2) Captación, tratamiento y difusión no lucrativa de imágenes deportivas en los canales del Club (web oficial, RRSS institucionales, retransmisiones deportivas, memorias, cartelería y prensa deportiva).
                   </li>
                   <li>
-                    <strong className="text-white">Base Jurídica y Obligatoriedad (Art. 6 y 13.2.e RGPD):</strong> Relación asociativa y obligación legal deportiva/menores (Art. 6.1.b y 6.1.c RGPD; Ley 5/2016; LOPIVI) para datos identificativos y verificación OTP; <strong className="text-white">consentimiento expreso y voluntario</strong> (Art. 6.1.a RGPD, Art. 7 LOPDGDD, LO 1/1982 y Orden 18/11/2024 BOJA núm. 229) para cesión de imágenes y transporte colectivo (denegarlas no impide la práctica deportiva).
+                    <strong className="text-white">Base Jurídica y Obligatoriedad (Art. 6 y 13.2.e RGPD):</strong> Relación asociativa y obligación legal deportiva/menores (Art. 6.1.b y 6.1.c RGPD; Ley 5/2016; LOPIVI) para datos identificativos y verificación de correo; <strong className="text-white">consentimiento expreso y voluntario</strong> (Art. 6.1.a RGPD, Art. 7 LOPDGDD, LO 1/1982 y Orden 18/11/2024 BOJA núm. 229) para cesión de imágenes y transporte colectivo (denegarlas no impide la práctica deportiva).
                   </li>
                   <li>
                     <strong className="text-white">Destinatarios y Encargados (Cap. V RGPD):</strong> FAVB/RFEVB, Liga AFADE, aseguradora deportiva obligatoria y Patronato Municipal de Deportes de Marbella; prohibida la cesión comercial a terceros o patrocinadores. Base de datos y correo en la UE (Neon Frankfurt eu-central-1, Zoho Mail EU) y hosting en Netlify Inc. (EE. UU., EU-U.S. Data Privacy Framework / Cláusulas Contractuales Tipo).
@@ -1927,7 +1942,7 @@ function AutorizacionesContent() {
                     <strong className="text-white">Conservación:</strong> Vigencia deportiva y bloqueo legal durante <strong className="text-white">4–5 años</strong> tras la baja o mayoría de edad (Art. 9.5 LO 1/1982, Art. 1964 CC y Art. 32 LOPDGDD), con supresión o <em>crypto-shredding</em> posterior.
                   </li>
                   <li>
-                    <strong className="text-white">Derechos y Revocación (Art. 13.2.c y 7.3 RGPD):</strong> Puedes retirar tu consentimiento en cualquier momento (sin efecto retroactivo) mediante este portal con código OTP o escribiendo a {CLUB_INFO.contactEmail} (incluido el derecho personal de los deportistas mayores de 14 años a oponerse o retirar la difusión de su imagen), ejercer acceso, rectificación, supresión, limitación, portabilidad y oposición, y reclamar ante la AEPD (www.aepd.es).
+                    <strong className="text-white">Derechos y Revocación (Art. 13.2.c y 7.3 RGPD):</strong> Puedes retirar tu consentimiento en cualquier momento (sin efecto retroactivo) mediante este portal con clave de verificación al correo o escribiendo a {CLUB_INFO.contactEmail} (incluido el derecho personal de los deportistas mayores de 14 años a oponerse o retirar la difusión de su imagen), ejercer acceso, rectificación, supresión, limitación, portabilidad y oposición, y reclamar ante la AEPD (www.aepd.es).
                   </li>
                 </ul>
               </details>
@@ -2050,13 +2065,13 @@ function AutorizacionesContent() {
                   </div>
                 </div>
 
-                {/* Destino OTP fijo al correo censado */}
+                {/* Destino fijo al correo censado */}
                 {hasCensusEmail ? (
                   <div className="p-3.5 bg-surface-container-low border border-white/15 rounded-none flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs">
                     <div className="flex items-start sm:items-center gap-2 text-white/90 min-w-0">
                       <Mail className="w-4 h-4 text-primary shrink-0 mt-0.5 sm:mt-0" aria-hidden="true" />
                       <span className="min-w-0">
-                        Destino de verificación OTP y copia PDF (censo oficial):{' '}
+                        Email para clave de verificación y copia PDF (censo oficial):{' '}
                         <strong className="font-mono text-white break-all">{maskedContactEmail || signerEmail}</strong>
                       </span>
                     </div>
@@ -2065,7 +2080,7 @@ function AutorizacionesContent() {
                         directOtpVerifiedSession ? 'text-emerald-400' : 'text-tertiary'
                       }`}
                     >
-                      {directOtpVerifiedSession ? '✓ Verificado por OTP · No modificable' : 'No modificable en web'}
+                      {directOtpVerifiedSession ? '✓ Email verificado · No modificable' : 'No modificable en web'}
                     </span>
                   </div>
                 ) : (
@@ -2073,7 +2088,7 @@ function AutorizacionesContent() {
                     <div className="flex items-start gap-2">
                       <AlertCircle className="w-4 h-4 text-amber-400 shrink-0 mt-0.5" aria-hidden="true" />
                       <p className="leading-relaxed">
-                        Esta ficha aún no dispone de un correo electrónico validado en el censo del club para recibir el código OTP obligatorio de firma digital. Escribe a{' '}
+                        Esta ficha aún no dispone de un correo electrónico validado en el censo del club para recibir la clave de verificación obligatoria para firmar. Escribe a{' '}
                         <a href={`mailto:${CLUB_INFO.contactEmail}`} className="underline font-bold text-white">
                           {CLUB_INFO.contactEmail}
                         </a>{' '}
@@ -2238,7 +2253,7 @@ function AutorizacionesContent() {
                 ) : (
                   <>
                     <FileText className="w-4 h-4" aria-hidden="true" />
-                    <span>Verificar por Código OTP y Registrar Firma</span>
+                    <span>Firmar y Confirmar por Email</span>
                   </>
                 )}
               </button>
@@ -2263,7 +2278,7 @@ function AutorizacionesContent() {
                 Autorizaciones Registradas Oficialmente
               </h2>
               <p className="text-xs text-tertiary max-w-lg mx-auto leading-relaxed">
-                Firma Electrónica Simple (verificación OTP al correo censado + trazo manuscrito + sellado de integridad HMAC-SHA256) conforme al Art. 3.10 y Art. 25.1 del Reglamento (UE) 910/2014 (eIDAS).
+                Firma Electrónica Simple (clave de verificación al correo censado + trazo manuscrito + sellado de integridad HMAC-SHA256) conforme al Art. 3.10 y Art. 25.1 del Reglamento (UE) 910/2014 (eIDAS).
               </p>
             </div>
 
@@ -2274,7 +2289,7 @@ function AutorizacionesContent() {
                   <span>Registro completado, pero no pudo enviarse la copia por correo en este momento.</span>
                 </div>
                 <p className="text-amber-100/90 leading-relaxed">
-                  {receiptEmailError || 'Descarga ahora tu resguardo oficial en PDF desde el botón inferior.'} También puedes recuperarlo o reenviarlo en cualquier momento desde el Paso 1 con un código OTP o escribiendo a{' '}
+                  {receiptEmailError || 'Descarga ahora tu resguardo oficial en PDF desde el botón inferior.'} También puedes recuperarlo o reenviarlo en cualquier momento desde el Paso 1 con una clave de verificación al correo o escribiendo a{' '}
                   <a href={`mailto:${CLUB_INFO.contactEmail}`} className="underline text-white font-semibold">
                     {CLUB_INFO.contactEmail}
                   </a>.
@@ -2311,7 +2326,7 @@ function AutorizacionesContent() {
               </div>
               <div className="flex justify-between gap-3 border-b border-white/5 pb-2">
                 <span className="text-tertiary">Calificación Jurídica:</span>
-                <strong className="text-white text-right">Firma Electrónica Simple (OTP + eIDAS)</strong>
+                <strong className="text-white text-right">Firma Electrónica Simple (Email + eIDAS)</strong>
               </div>
               {confirmedHash && (
                 <div className="pt-2 text-[10px] text-tertiary space-y-1">
@@ -2370,14 +2385,14 @@ function AutorizacionesContent() {
                   </span>
                 </div>
                 <h3 id="otp-modal-title" className="text-base font-bold text-white uppercase tracking-wide">
-                  Verificación por Código OTP
+                  {otpPurpose === 'SIGN' ? 'Confirmar Firma por Correo' : 'Verificación por Correo Electrónico'}
                 </h3>
               </div>
               <button
                 type="button"
                 onClick={() => setShowOtpModal(false)}
                 className="w-10 h-10 rounded-none inline-flex items-center justify-center text-tertiary hover:text-white hover:bg-white/10 border border-transparent hover:border-white/15 transition-colors cursor-pointer"
-                aria-label="Cerrar ventana de verificación OTP"
+                aria-label="Cerrar ventana de verificación"
               >
                 <X className="w-5 h-5" aria-hidden="true" />
               </button>
@@ -2457,29 +2472,31 @@ function AutorizacionesContent() {
                 </div>
               )}
 
-              <button
-                type="submit"
-                disabled={isConfirmingOtp || isSendingOtp || otpCode.length !== 6}
-                className="w-full py-3.5 bg-primary-container hover:bg-cta-hover active:translate-x-[1px] active:translate-y-[1px] text-white font-bold text-xs uppercase tracking-wider rounded-none transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-brutal-dark cursor-pointer"
-              >
-                {isConfirmingOtp ? (
-                  <>
-                    <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
-                    <span>Validando código OTP...</span>
-                  </>
-                ) : (
-                  <>
-                    <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
-                    <span>
-                      {otpPurpose === 'REVOKE'
-                        ? 'Confirmar Revocación (Art. 7.3)'
-                        : otpPurpose === 'RECEIPT'
-                          ? 'Validar y Descargar Resguardo PDF'
-                          : 'Confirmar Código OTP y Completar Firma'}
-                    </span>
-                  </>
-                )}
-              </button>
+              {otpCode.trim().length === 6 && (
+                <button
+                  type="submit"
+                  disabled={isConfirmingOtp || isSendingOtp}
+                  className="w-full py-3.5 bg-primary-container hover:bg-cta-hover active:translate-x-[1px] active:translate-y-[1px] text-white font-bold text-xs uppercase tracking-wider rounded-none transition-colors flex items-center justify-center gap-2 disabled:opacity-40 shadow-brutal-dark cursor-pointer"
+                >
+                  {isConfirmingOtp ? (
+                    <>
+                      <Loader2 className="w-4 h-4 animate-spin" aria-hidden="true" />
+                      <span>Validando código...</span>
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle2 className="w-4 h-4" aria-hidden="true" />
+                      <span>
+                        {otpPurpose === 'REVOKE'
+                          ? 'Confirmar Revocación (Art. 7.3)'
+                          : otpPurpose === 'RECEIPT'
+                            ? 'Validar y Descargar Resguardo PDF'
+                            : 'Confirmar y Completar Firma'}
+                      </span>
+                    </>
+                  )}
+                </button>
+              )}
 
               <div className="flex items-center justify-between pt-1 text-xs">
                 <button
@@ -2488,7 +2505,7 @@ function AutorizacionesContent() {
                   disabled={isSendingOtp || isConfirmingOtp}
                   className="text-primary hover:underline font-semibold cursor-pointer disabled:opacity-40"
                 >
-                  {isSendingOtp ? 'Enviando nuevo código...' : 'Reenviar código OTP'}
+                  {isSendingOtp ? 'Enviando nuevo código...' : 'Reenviar código'}
                 </button>
                 <button
                   type="button"
@@ -2570,7 +2587,7 @@ function AutorizacionesContent() {
                   4. Derecho de Revocación en Cualquier Momento (Art. 7.3 RGPD)
                 </h4>
                 <p>
-                  Puedes retirar o modificar cualquier consentimiento en cualquier momento (sin efectos retroactivos) mediante el Paso 1 de este portal con código OTP o escribiendo a <strong>{CLUB_INFO.contactEmail}</strong>. Consulta también nuestra{' '}
+                  Puedes retirar o modificar cualquier consentimiento en cualquier momento (sin efectos retroactivos) mediante el Paso 1 de este portal con clave de verificación al correo o escribiendo a <strong>{CLUB_INFO.contactEmail}</strong>. Consulta también nuestra{' '}
                   <Link href="/privacidad" target="_blank" rel="noopener noreferrer" className="text-primary underline hover:text-white">
                     Política de Privacidad
                   </Link>.

@@ -91,7 +91,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Introduce el código OTP de 6 dígitos enviado a tu correo electrónico para continuar.',
+          error: 'Introduce el código de verificación de 6 dígitos enviado a tu correo electrónico para continuar.',
         },
         { status: 400, headers: NO_STORE_HEADERS }
       );
@@ -173,7 +173,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: `Demasiados intentos OTP fallidos para este enlace. Espera ${Math.ceil(failLimit.retryAfterSec / 60)} minutos o solicita un nuevo código.`,
+          error: `Demasiados intentos de verificación fallidos para este enlace. Espera ${Math.ceil(failLimit.retryAfterSec / 60)} minutos o solicita un nuevo código.`,
         },
         {
           status: 429,

@@ -36,7 +36,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json(
         {
           success: false,
-          error: 'El servicio de verificación OTP por correo no está disponible temporalmente.',
+          error: 'El servicio de verificación por correo no está disponible temporalmente.',
         },
         { status: 503, headers: NO_STORE_HEADERS }
       );
