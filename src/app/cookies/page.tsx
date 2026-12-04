@@ -193,14 +193,14 @@ export default function CookiesPage() {
                     <td className="p-3">12 meses</td>
                   </tr>
                   <tr className="hover:bg-white/[0.02]">
-                    <td className="p-3 font-mono text-white">cdv_synced_matches_v8</td>
+                    <td className="p-3 font-mono text-white">cdv_synced_matches_v9</td>
                     <td className="p-3">LocalStorage (Propia)</td>
                     <td className="p-3">Caché local de calendarios y partidos sincronizados (sin datos personales de convocatorias) para acelerar la carga en <code className="font-mono">/partidos</code> y <code className="font-mono">/calendario</code>.</td>
                     <td className="p-3"><span className="text-white font-semibold">Técnica / Caché</span></td>
                     <td className="p-3">Persistente local hasta refresco</td>
                   </tr>
                   <tr className="hover:bg-white/[0.02]">
-                    <td className="p-3 font-mono text-white">cdv_synced_standings_v6</td>
+                    <td className="p-3 font-mono text-white">cdv_synced_standings_v7</td>
                     <td className="p-3">LocalStorage (Propia)</td>
                     <td className="p-3">Caché local de tablas de clasificación oficial en <code className="font-mono">/clasificacion</code>.</td>
                     <td className="p-3"><span className="text-white font-semibold">Técnica / Caché</span></td>

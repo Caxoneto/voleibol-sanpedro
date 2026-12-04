@@ -14,7 +14,7 @@ import { getTeamLogo } from '@/lib/team-logos';
 import SponsorBanner from '@/components/SponsorBanner';
 import CategoryTeamSelectorBar from '@/components/CategoryTeamSelectorBar';
 
-const STANDINGS_STORAGE_KEY = 'cdv_synced_standings_v6';
+const STANDINGS_STORAGE_KEY = 'cdv_synced_standings_v7';
 
 function formatSyncHourMadrid(iso?: string): string {
   try {
@@ -402,7 +402,9 @@ export default function ClasificacionPage() {
     async (manual = false) => {
       if (manual) setSyncing(true);
       try {
-        const res = await fetch('/api/favb/standings', { cache: 'no-store' });
+        const res = await fetch(`/api/favb/standings${manual ? '?force=true' : ''}`, {
+          cache: 'no-store',
+        });
         const data = await res.json().catch(() => null);
         if (res.ok && data?.success && Array.isArray(data.standings) && data.standings.length > 0) {
           setAllStandings(data.standings);
@@ -445,6 +447,7 @@ export default function ClasificacionPage() {
   // Hidratar desde localStorage y sincronizar al entrar y cada 60s (sin ?force=true en cliente público)
   useEffect(() => {
     try {
+      window.localStorage.removeItem('cdv_synced_standings_v6');
       const cached = window.localStorage.getItem(STANDINGS_STORAGE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);

@@ -49,7 +49,7 @@ interface DisplaySetColumn {
 
 type CategorySubTab = 'pending' | 'finished';
 
-const MATCHES_STORAGE_KEY = 'cdv_synced_matches_v8';
+const MATCHES_STORAGE_KEY = 'cdv_synced_matches_v9';
 
 function stripMatchRostersForCache(list: FavbMatch[]): FavbMatch[] {
   return list.map(({ homeRoster: _h, awayRoster: _a, ...rest }) => rest);
@@ -119,16 +119,17 @@ function PartidosContent() {
     }, 3500);
   }, []);
 
-  // Actualizar un partido individual sin ?force=true en rutas públicas
+  // Actualizar un partido individual (con ?force=true en pulsación manual del usuario)
   const handleRefreshSingleMatch = useCallback(
     async (matchId: string, silent = false) => {
       if (!silent) {
         setRefreshingMatchIds((prev) => new Set(prev).add(matchId));
       }
       try {
-        const res = await fetch(`/api/favb/match/${encodeURIComponent(matchId)}`, {
-          cache: 'no-store',
-        });
+        const res = await fetch(
+          `/api/favb/match/${encodeURIComponent(matchId)}${silent ? '' : '?force=true'}`,
+          { cache: 'no-store' }
+        );
         const data = await res.json();
         if (res.ok && data.success && data.match) {
           setMatches((prev) => {
@@ -182,7 +183,9 @@ function PartidosContent() {
     async (manual: boolean) => {
       if (manual) setSyncing(true);
       try {
-        const res = await fetch('/api/favb/sync', { cache: 'no-store' });
+        const res = await fetch(`/api/favb/sync${manual ? '?force=true' : ''}`, {
+          cache: 'no-store',
+        });
         const data = await res.json();
         if (res.ok && data.success && Array.isArray(data.matches)) {
           setMatches(data.matches);
@@ -229,6 +232,7 @@ function PartidosContent() {
   // Hidratar inmediatamente desde localStorage y sincronizar al montar
   useEffect(() => {
     try {
+      window.localStorage.removeItem('cdv_synced_matches_v8');
       const cached = window.localStorage.getItem(MATCHES_STORAGE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -511,14 +515,28 @@ function PartidosContent() {
 
       const scheduled = catMatches
         .filter((m) => m.status === 'SCHEDULED' || m.status === 'POSTPONED' || m.status === 'CANCELLED')
-        .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+        .sort((a, b) => {
+          const aUnconf = Boolean(a.dateUnconfirmed || !a.matchDate);
+          const bUnconf = Boolean(b.dateUnconfirmed || !b.matchDate);
+          if (aUnconf !== bUnconf) return aUnconf ? 1 : -1;
+          if (!aUnconf && !bUnconf) {
+            const diff = new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime();
+            if (diff !== 0) return diff;
+          }
+          return a.round - b.round;
+        });
 
       const finished = catMatches
         .filter((m) => m.status === 'FINISHED')
-        .sort((a, b) => new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime());
+        .sort((a, b) => {
+          const ta = a.matchDate ? new Date(a.matchDate).getTime() : 0;
+          const tb = b.matchDate ? new Date(b.matchDate).getTime() : 0;
+          return tb - ta;
+        });
 
       const upcomingPlayable = scheduled.filter((m) => {
         if (m.status !== 'SCHEDULED') return false;
+        if (m.dateUnconfirmed || !m.matchDate) return false;
         if (nowMs !== null) {
           const isPast12h = nowMs - new Date(m.matchDate).getTime() >= 12 * 60 * 60 * 1000;
           return !isPast12h;
@@ -568,7 +586,10 @@ function PartidosContent() {
     const recordingUrl = isValidYouTubeUrl(rawRecordingUrl) ? rawRecordingUrl : null;
 
     const teamTheme = getTeamColorTheme(m.categoryName);
-    const displayDate = formatDisplayDate(m.dateStr || m.matchDate);
+    const hasConfirmedDate = !m.dateUnconfirmed && Boolean(m.matchDate);
+    const displayDate = hasConfirmedDate
+      ? formatDisplayDate(m.dateStr || m.matchDate)
+      : 'Fecha por confirmar';
 
     return (
       <div
@@ -1171,7 +1192,10 @@ function PartidosContent() {
                       ) : (
                         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3.5">
                           {scheduled.map((m) => {
-                            const formattedCardDate = formatDisplayDate(m.dateStr || m.matchDate);
+                            const hasConfirmedDate = !m.dateUnconfirmed && Boolean(m.matchDate);
+                            const formattedCardDate = hasConfirmedDate
+                              ? formatDisplayDate(m.dateStr || m.matchDate)
+                              : 'Fecha por confirmar';
 
                             if (isRestMatch(m)) {
                               const clubTeam = m.homeTeam?.toLowerCase().includes('san pedro') ? m.homeTeam : m.awayTeam;
@@ -1252,9 +1276,9 @@ function PartidosContent() {
                                       <span className="px-1.5 py-0.5 bg-primary-container text-white font-mono text-[10px] font-bold shrink-0">
                                         J{m.round}
                                       </span>
-                                      <span className="text-[11px] text-white/90 font-mono font-semibold shrink-0">
+                                      <span className={`text-[11px] font-mono font-semibold shrink-0 ${hasConfirmedDate ? 'text-white/90' : 'text-amber-300/90'}`}>
                                         {formattedCardDate}
-                                        {m.status !== 'POSTPONED' && m.status !== 'CANCELLED' && m.timeStr
+                                        {hasConfirmedDate && !m.timeUnconfirmed && m.status !== 'POSTPONED' && m.status !== 'CANCELLED' && m.timeStr
                                           ? ` · ${m.timeStr}h`
                                           : ''}
                                       </span>
@@ -1455,26 +1479,30 @@ function PartidosContent() {
                                         </a>
                                       )}
 
-                                      <a
-                                        href={getGoogleCalendarLink(m)}
-                                        target="_blank"
-                                        rel="noopener noreferrer"
-                                        className="w-10 h-10 sm:w-9 sm:h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
-                                        title="Añadir a Google Calendar"
-                                        aria-label="Añadir a Google Calendar"
-                                      >
-                                        <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
-                                      </a>
+                                      {hasConfirmedDate && (
+                                        <>
+                                          <a
+                                            href={getGoogleCalendarLink(m)}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="w-10 h-10 sm:w-9 sm:h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
+                                            title="Añadir a Google Calendar"
+                                            aria-label="Añadir a Google Calendar"
+                                          >
+                                            <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
+                                          </a>
 
-                                      <button
-                                        type="button"
-                                        onClick={() => handleDownloadIcs(m)}
-                                        className="w-10 h-10 sm:w-9 sm:h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
-                                        title="Añadir a la agenda del móvil (.ics)"
-                                        aria-label="Añadir al móvil"
-                                      >
-                                        <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-                                      </button>
+                                          <button
+                                            type="button"
+                                            onClick={() => handleDownloadIcs(m)}
+                                            className="w-10 h-10 sm:w-9 sm:h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
+                                            title="Añadir a la agenda del móvil (.ics)"
+                                            aria-label="Añadir al móvil"
+                                          >
+                                            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+                                          </button>
+                                        </>
+                                      )}
                                     </div>
                                   </div>
                                 </div>

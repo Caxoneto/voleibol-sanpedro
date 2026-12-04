@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { syncFavbStandings } from '@/lib/favb-scraper';
-import { checkNeonRateLimit, getClientIp, verifyAdminSessionToken } from '@/lib/rate-limiter';
+import { checkNeonRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { resolveForceSyncAccess } from '@/lib/sync-access';
 
 export const dynamic = 'force-dynamic';
 
@@ -28,28 +28,15 @@ export async function GET(req: NextRequest) {
 
   const { searchParams } = new URL(req.url);
   const requestedForce = searchParams.get('force') === 'true';
-
-  let isAdmin = false;
-  if (requestedForce) {
-    const token = cookies().get('cdv_admin_session')?.value;
-    if (token) {
-      try {
-        isAdmin = await verifyAdminSessionToken(token);
-      } catch {
-        isAdmin = false;
-      }
-    }
-  }
-
-  const force = requestedForce && isAdmin;
+  const { force, cooldownMs } = await resolveForceSyncAccess(requestedForce);
 
   try {
-    const result = await syncFavbStandings(force);
+    const result = await syncFavbStandings(force, { cooldownMs });
     const headers: Record<string, string> = {
       'X-Content-Type-Options': 'nosniff',
     };
 
-    if (force) {
+    if (requestedForce) {
       headers['Cache-Control'] = 'no-store, no-cache, must-revalidate';
     } else {
       headers['Cache-Control'] = 'public, max-age=0, must-revalidate';

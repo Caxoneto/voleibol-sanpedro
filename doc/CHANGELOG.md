@@ -4,6 +4,22 @@ Este registro documenta el estado consolidado del proyecto y los cambios recient
 
 ---
 
+## 2026-12-04 — Corrección Integral de Actualizaciones FAVB/AFADE y Fechas Sin Confirmar
+
+* **Refresco Real sin Bloqueo de Caché (`src/lib/sync-access.ts`, `src/app/api/favb/**`, `src/app/api/afade/sync/route.ts`)**:
+  * Corregido el bloqueo silencioso de `?force=true` para usuarios públicos en `/api/favb/sync`, `/api/favb/rosters`, `/api/favb/standings`, `/api/favb/match/[id]` y `/api/afade/sync` mediante `resolveForceSyncAccess()` (cooldown de `3s` para sesión Staff/Admin y `15s` público) y desactivación de `Netlify-CDN-Cache-Control` cuando `force=true` (`Cache-Control: no-store, no-cache, must-revalidate`).
+  * Actualizadas las claves de caché en `sports_cache` (`favb_matches_v2`, `favb_rosters_v2`, `favb_standings_v2`, `afade_sync_v2`) y en `localStorage` del navegador (`cdv_synced_matches_v9`, `cdv_synced_standings_v7`) para invalidar inmediatamente cachés previas con fechas obsoletas.
+* **Fechas Reprogramadas, Limpieza de `Sin fecha` y Estado `dateUnconfirmed` (`src/lib/favb-scraper.ts`, `src/lib/afade-scraper.ts`, `src/lib/date-utils.ts`)**:
+  * Propagación real de fechas y horas desde las 244 fichas completas en `syncFavbData(true)` (incluyendo *upsert* completo de AFADE en el snapshot consolidado y persistencia inmediata tras cada `updateMatchLiveScore`).
+  * Introducidos los flags `dateUnconfirmed` y `timeUnconfirmed` en `Match` / `FavbMatch` cuando FAVB o AFADE publican un encuentro pendiente sin fecha (`""` / `Sin fecha`): limpia fechas orientativas antiguas (eliminados los `5` partidos fantasma de Alevines del `05/12/2026` y `91` encuentros `Sin fecha` quedan correctamente marcados), evita falsos estados `APLAZADO` por la regla de 12 horas y protege `formatMadridTime`/`formatMadridDateString` ante entradas vacías o epoch `0`.
+  * En UI (`/partidos`, `/calendario`, `HeroMatchesCarousel`, `MatchActaModal`, `src/app/page.tsx`) se muestran etiquetados como `Fecha por confirmar` / `Sin fecha`, ordenados al final por jornada y excluidos de botones `.ics`/Google Calendar, portada `Hoy` (salvo `LIVE`) y `Próximos`.
+* **Plantillas y Botones Manuales de Sincronización (`src/app/plantillas/page.tsx`, `src/lib/favb-scraper.ts`, `src/lib/intranet/census-sync.ts`)**:
+  * Añadido botón manual de actualización en `/plantillas` (`?force=true&teamId=...`), actualización de `syncFavbRosters()` para leer las fechas vivas de `sports_cache` (descartando `dateUnconfirmed` y ampliando el lookback a `28 días` + actas faltantes con `force=true`), deduplicación de apellidos sueltos en `staffByKey` y activación de `force=true` en `checkFederationDiscrepancies()` (`/club/censo`).
+* **Catálogos Estáticos Regenerados (`src/lib/favb-data.ts`, `src/lib/afade-data.ts`)**:
+  * Consultadas las `244/244` fichas oficiales en `favoley.net` (`OK=244, FAIL=0`), actualizando `167` partidos (`finished 77 -> 107`, `+30` resultados, `91` con `dateUnconfirmed`, `0` partidos de Alevines en `2026-12-05`), `FAVB_PLAYERS` `186 -> 202` (`+16` deportistas nuevos y `46` con convocatorias/doblajes actualizados sin tocar fichas internas de Neon), `FAVB_STAFF` `34 -> 40` (`+6` técnicos) y `191` filas de `FAVB_STANDINGS`. En `afade-data.ts`, actualizados los `17` partidos (`finished 9 -> 11`) y `18` filas de clasificación.
+
+---
+
 ## 2026-11-28 (Rev. Actas Oficiales FAVB y AFADE) — Nuevas Plantillas, Cuerpo Técnico, Resultados y Clasificaciones
 
 * **Revisión Integral de Actas FAVB (`src/lib/favb-data.ts`)**:

@@ -187,8 +187,10 @@ export function formatMadridDate(
  * Devuelve la hora formateada "HH:mm" (00-23) en la zona horaria de Madrid.
  * NUNCA usar getHours() en el servidor debido al runtime UTC de Netlify.
  */
-export function formatMadridTime(dateInput: string | Date): string {
+export function formatMadridTime(dateInput?: string | Date | null): string {
+  if (!dateInput) return '';
   const date = parseMadridDateTimeSafe(dateInput);
+  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return '';
   return new Intl.DateTimeFormat('es-ES', {
     timeZone: TIMEZONE_MADRID,
     hour: '2-digit',
@@ -200,8 +202,10 @@ export function formatMadridTime(dateInput: string | Date): string {
 /**
  * Devuelve la cadena "YYYY-MM-DD" estricta según la hora local de Madrid.
  */
-export function formatMadridDateString(dateInput: string | Date): string {
+export function formatMadridDateString(dateInput?: string | Date | null): string {
+  if (!dateInput) return '';
   const date = parseMadridDateTimeSafe(dateInput);
+  if (Number.isNaN(date.getTime()) || date.getTime() === 0) return '';
   const formatter = new Intl.DateTimeFormat('en-CA', {
     timeZone: TIMEZONE_MADRID,
     year: 'numeric',

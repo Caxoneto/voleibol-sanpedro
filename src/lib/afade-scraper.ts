@@ -38,7 +38,7 @@ interface CacheState {
 
 const CACHE_TTL_MS = 30 * 1000; // 30s de caché compartida
 const MIN_FORCE_COOLDOWN_MS = 3 * 1000;
-const SPORTS_CACHE_KEY = 'afade_sync_v1';
+const SPORTS_CACHE_KEY = 'afade_sync_v2';
 
 let cache: CacheState = {
   lastSync: 0,
@@ -129,6 +129,8 @@ export function getConsolidatedAfadeMatches(): FavbMatch[] {
   return AFADE_MATCHES.map((m) => {
     const team = teamMap.get(m.teamId);
     const category = team ? catMap.get(team.categoryId) : undefined;
+    const isDateUnconfirmed = Boolean(m.dateUnconfirmed || !m.matchDate);
+    const isTimeUnconfirmed = Boolean(isDateUnconfirmed || m.timeUnconfirmed);
 
     return {
       id: m.id,
@@ -142,14 +144,16 @@ export function getConsolidatedAfadeMatches(): FavbMatch[] {
       round: m.round,
       homeTeam: m.homeTeamName,
       awayTeam: m.awayTeamName,
-      matchDate: m.matchDate,
-      dateStr: formatMadridDateString(m.matchDate),
-      timeStr: formatMadridTime(m.matchDate),
+      matchDate: isDateUnconfirmed ? '' : m.matchDate,
+      dateStr: isDateUnconfirmed ? '' : formatMadridDateString(m.matchDate),
+      timeStr: isDateUnconfirmed || isTimeUnconfirmed ? '' : formatMadridTime(m.matchDate),
+      dateUnconfirmed: isDateUnconfirmed || undefined,
+      timeUnconfirmed: isTimeUnconfirmed || undefined,
       venue: m.venueName,
       locality: m.locality,
       googleMapsUrl: m.googleMapsUrl ? sanitizeHttpsUrl(m.googleMapsUrl, '') || undefined : undefined,
       status: m.status,
-      statusText: m.statusText,
+      statusText: m.statusText || (isDateUnconfirmed && m.status === 'SCHEDULED' ? 'Sin fecha' : undefined),
       homeScore: m.homeScore,
       awayScore: m.awayScore,
       setScores: m.setScores,
@@ -264,11 +268,15 @@ interface RawAfadeStanding {
  * Sincroniza clasificaciones y partidos de todas las categorías del club en Liga AFADE
  * ejecutando los 3 grupos en paralelo con singleflight y snapshot compartido en Neon.
  */
-export async function syncAfadeData(force = false): Promise<AfadeSyncResult> {
+export async function syncAfadeData(
+  force = false,
+  options?: { cooldownMs?: number }
+): Promise<AfadeSyncResult> {
   const now = Date.now();
+  const cooldownMs = Math.max(1000, options?.cooldownMs ?? MIN_FORCE_COOLDOWN_MS);
 
   if (force) {
-    if (now - lastForceSyncTime < MIN_FORCE_COOLDOWN_MS && cache.matches.length > 0) {
+    if (now - lastForceSyncTime < cooldownMs && cache.matches.length > 0) {
       return {
         success: true,
         matches: cache.matches,
@@ -291,7 +299,7 @@ export async function syncAfadeData(force = false): Promise<AfadeSyncResult> {
   const neonCached = await readAfadeCacheFromNeon();
   if (neonCached && neonCached.matches.length > 0) {
     const ageMs = now - neonCached.lastSync;
-    if ((force && ageMs < MIN_FORCE_COOLDOWN_MS) || (!force && ageMs < CACHE_TTL_MS)) {
+    if ((force && ageMs < cooldownMs) || (!force && ageMs < CACHE_TTL_MS)) {
       cache = neonCached;
       return {
         success: true,
@@ -437,11 +445,16 @@ export async function syncAfadeData(force = false): Promise<AfadeSyncResult> {
               }
 
               const baseMatch = baselineMatches.find((bm) => bm.id === matchId);
-              const matchDateIso = resolveAfadeMatchDateIso(
-                p.fecha_celebracion,
-                status,
-                baseMatch?.matchDate
-              );
+              const rawCelebracion = p.fecha_celebracion ? String(p.fecha_celebracion).trim() : '';
+              const isRest = awayTeam.toLowerCase().includes('descansa');
+              const isDateUnconfirmed =
+                !rawCelebracion &&
+                status !== 'FINISHED' &&
+                !isRest &&
+                (!baseMatch || Boolean(baseMatch.dateUnconfirmed) || !baseMatch.matchDate);
+              const matchDateIso = isDateUnconfirmed
+                ? ''
+                : resolveAfadeMatchDateIso(rawCelebracion, status, baseMatch?.matchDate);
 
               let venue =
                 p.sede_nombre ||
@@ -468,13 +481,15 @@ export async function syncAfadeData(force = false): Promise<AfadeSyncResult> {
                 homeTeam,
                 awayTeam,
                 matchDate: matchDateIso,
-                dateStr: formatMadridDateString(matchDateIso),
-                timeStr: formatMadridTime(matchDateIso),
+                dateStr: isDateUnconfirmed ? '' : formatMadridDateString(matchDateIso),
+                timeStr: isDateUnconfirmed ? '' : formatMadridTime(matchDateIso),
+                dateUnconfirmed: isDateUnconfirmed || undefined,
+                timeUnconfirmed: isDateUnconfirmed || undefined,
                 venue,
                 locality,
                 googleMapsUrl,
                 status,
-                statusText,
+                statusText: isDateUnconfirmed && status === 'SCHEDULED' ? 'Sin fecha' : statusText,
                 homeScore: ml ?? undefined,
                 awayScore: mv ?? undefined,
                 setScores: undefined,

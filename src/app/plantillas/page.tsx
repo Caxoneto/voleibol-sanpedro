@@ -1,9 +1,9 @@
 'use client';
 
-import { Suspense, useState, useMemo, useEffect, useCallback } from 'react';
+import { Suspense, useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import Image from 'next/image';
-import { Award, RefreshCw, Users } from 'lucide-react';
+import { Award, CheckCircle2, RefreshCw, Users } from 'lucide-react';
 import {
   CLUB_CATEGORIES_META,
   CLUB_TEAMS_META,
@@ -21,7 +21,19 @@ function PlantillasContent() {
   const [players, setPlayers] = useState<Player[]>([]);
   const [staffList, setStaffList] = useState<Staff[]>([]);
   const [loadingInitial, setLoadingInitial] = useState<boolean>(true);
+  const [syncing, setSyncing] = useState<boolean>(false);
+  const [syncFeedback, setSyncFeedback] = useState<string | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const feedbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((msg: string) => {
+    if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
+    setSyncFeedback(msg);
+    feedbackTimerRef.current = setTimeout(() => {
+      setSyncFeedback(null);
+      feedbackTimerRef.current = null;
+    }, 3500);
+  }, []);
 
   // Reemplazo limpio autorizado desde servidor (respeta anonimización y revocaciones en tiempo real)
   const applyServerRosters = useCallback(
@@ -58,16 +70,23 @@ function PlantillasContent() {
   );
 
   const fetchLiveRosters = useCallback(
-    async (targetTeamId?: string) => {
+    async (targetTeamId?: string, manual = false) => {
+      if (manual) setSyncing(true);
       try {
-        const teamQuery = targetTeamId ? `?teamId=${encodeURIComponent(targetTeamId)}` : '';
-        const res = await fetch(`/api/favb/rosters${teamQuery}`, { cache: 'no-store' });
+        const params = new URLSearchParams();
+        if (targetTeamId) params.set('teamId', targetTeamId);
+        if (manual) params.set('force', 'true');
+        const qs = params.toString();
+        const res = await fetch(`/api/favb/rosters${qs ? `?${qs}` : ''}`, { cache: 'no-store' });
         const data = await res.json().catch(() => null);
 
         if (!res.ok || !data?.success) {
           setLoadError(
             data?.error || 'No se pudieron consultar las plantillas oficiales en este momento.'
           );
+          if (manual) {
+            showToast(data?.error || 'No se pudieron actualizar las plantillas en este momento.');
+          }
           return;
         }
 
@@ -76,13 +95,20 @@ function PlantillasContent() {
         const incomingStaff: Staff[] = Array.isArray(data.staff) ? data.staff : [];
 
         applyServerRosters(incomingPlayers, incomingStaff, targetTeamId);
+        if (manual) {
+          showToast('Plantillas y cuerpo técnico actualizados desde actas oficiales.');
+        }
       } catch {
         setLoadError('Error de conexión al cargar las plantillas oficiales.');
+        if (manual) {
+          showToast('Error de conexión al actualizar las plantillas.');
+        }
       } finally {
         setLoadingInitial(false);
+        if (manual) setSyncing(false);
       }
     },
-    [applyServerRosters]
+    [applyServerRosters, showToast]
   );
 
   // Hidratar categoría reactivamente desde query params (?categoria=...)
@@ -129,6 +155,7 @@ function PlantillasContent() {
 
     return () => {
       clearInterval(interval);
+      if (feedbackTimerRef.current) clearTimeout(feedbackTimerRef.current);
     };
   }, [applyServerRosters, fetchLiveRosters]);
 
@@ -201,7 +228,30 @@ function PlantillasContent() {
         onSelect={(slug) => {
           setSelectedCategorySlug(slug);
         }}
+        rightSlot={
+          <button
+            type="button"
+            onClick={() => void fetchLiveRosters(activeTeam.id, true)}
+            disabled={syncing}
+            className="w-10 h-10 sm:w-9 sm:h-9 bg-primary-container hover:bg-cta-hover disabled:opacity-50 text-white flex items-center justify-center border border-white/20 shadow-[2px_2px_0px_0px_#0e0e0e] active:translate-x-[1px] active:translate-y-[1px] transition-all shrink-0 cursor-pointer"
+            title="Actualizar plantilla y convocatorias desde actas oficiales"
+            aria-label="Actualizar plantilla"
+          >
+            <RefreshCw className={`w-4 h-4 ${syncing ? 'animate-spin' : ''}`} aria-hidden="true" />
+          </button>
+        }
       />
+
+      {syncFeedback && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed bottom-5 right-5 z-50 bg-surface-container-highest border border-primary/40 text-white px-4 py-2.5 shadow-2xl flex items-center gap-2 text-xs font-semibold animate-fade-in"
+        >
+          <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" aria-hidden="true" />
+          <span>{syncFeedback}</span>
+        </div>
+      )}
 
       {/* Categoría Info */}
       <div className="max-w-7xl mx-auto px-4 lg:px-8 py-8 relative z-10">

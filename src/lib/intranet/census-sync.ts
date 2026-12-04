@@ -470,7 +470,7 @@ export async function checkFederationDiscrepancies(params?: {
       : null;
 
   const [favbSnapshot, athRows, teamRelRows, regLinkRows] = await Promise.all([
-    syncFavbRosters(false),
+    syncFavbRosters(true, undefined, { cooldownMs: 3000 }),
     queryNeon<{
       id: string;
       first_name: string;

@@ -1,11 +1,11 @@
 import { NextRequest, NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
 import { syncFavbRosters } from '@/lib/favb-scraper';
 import { FAVB_PLAYERS, resolveCanonicalPlayerId } from '@/lib/favb-data';
 import { CLUB_INFO, formatPlayerNameWithInitials } from '@/lib/club-info';
 import { resolveCensusBirthDate } from '@/lib/consent-store';
 import { queryNeon, NeonUnavailableError } from '@/lib/streaming-store';
-import { checkNeonRateLimit, getClientIp, verifyAdminSessionToken } from '@/lib/rate-limiter';
+import { checkNeonRateLimit, getClientIp } from '@/lib/rate-limiter';
+import { resolveForceSyncAccess } from '@/lib/sync-access';
 import type { Player, Staff, StaffRole } from '@/lib/types';
 
 export const dynamic = 'force-dynamic';
@@ -107,18 +107,7 @@ export async function GET(req: NextRequest) {
   const rawTeamId = searchParams.get('teamId') || undefined;
   const teamId = rawTeamId && /^[a-zA-Z0-9_-]{1,64}$/.test(rawTeamId) ? rawTeamId : undefined;
 
-  let isAdmin = false;
-  if (requestedForce) {
-    const token = cookies().get('cdv_admin_session')?.value;
-    if (token) {
-      try {
-        isAdmin = await verifyAdminSessionToken(token);
-      } catch {
-        isAdmin = false;
-      }
-    }
-  }
-  const force = requestedForce && isAdmin;
+  const { force, cooldownMs } = await resolveForceSyncAccess(requestedForce);
 
   try {
     // 1. Consulta obligatoria fail-closed en Neon antes de exponer plantillas públicas
@@ -152,7 +141,7 @@ export async function GET(req: NextRequest) {
                AND ur.role_code IN ('PRESIDENTE', 'DIRECTOR_DEPORTIVO', 'ENTRENADOR', 'COORDINADOR')
            );`
       ).catch(() => [] as Array<{ id: string; name: string; email: string }>),
-      syncFavbRosters(force, teamId),
+      syncFavbRosters(force, teamId, { cooldownMs }),
     ]);
 
     // Índices canónicos para cruzar censo y consentimientos

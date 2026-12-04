@@ -51,6 +51,8 @@ export interface ActaMatchData {
   dateStr?: string;
   timeStr?: string;
   matchDate: string;
+  dateUnconfirmed?: boolean;
+  timeUnconfirmed?: boolean;
   status: MatchStatus;
   statusText?: string;
   homeScore?: number;
@@ -124,7 +126,7 @@ export default function MatchActaModal({
       try {
         const targetId = isAfade ? matchData.id : resolvedFavbId;
         const res = await fetch(
-          `/api/favb/match/${encodeURIComponent(targetId)}`,
+          `/api/favb/match/${encodeURIComponent(targetId)}${showNotification ? '?force=true' : ''}`,
           { cache: 'no-store' }
         );
         const data = await res.json().catch(() => null);
@@ -261,8 +263,15 @@ export default function MatchActaModal({
   const competitionSub =
     teamObj?.division || matchData.competitionName || matchData.competitionCode || (isAfade ? 'Liga AFADE' : 'FAVB');
 
-  const dateDisplay = formatDisplayDate(matchData.dateStr || matchData.matchDate);
-  const timeDisplay = matchData.timeStr || formatMadridTime(matchData.matchDate);
+  const isDateUnconfirmed = Boolean(matchData.dateUnconfirmed || !matchData.matchDate);
+  const isTimeUnconfirmed = Boolean(isDateUnconfirmed || matchData.timeUnconfirmed);
+  const dateDisplay = isDateUnconfirmed
+    ? 'Fecha por confirmar'
+    : formatDisplayDate(matchData.dateStr || matchData.matchDate);
+  const timeDisplay =
+    isDateUnconfirmed || isTimeUnconfirmed
+      ? ''
+      : matchData.timeStr || formatMadridTime(matchData.matchDate);
 
   const setScores = matchData.setScores || [];
   const totalSets = (() => {
@@ -609,14 +618,21 @@ export default function MatchActaModal({
           <div className="bg-surface-container-low/80 border border-white/10 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 pb-3 mb-4 border-b border-white/10 text-xs text-tertiary">
               <div className="flex items-center gap-3 flex-wrap">
-                <span className="inline-flex items-center gap-1.5 text-on-surface font-semibold">
+                <span className={`inline-flex items-center gap-1.5 font-semibold ${isDateUnconfirmed ? 'text-amber-300' : 'text-on-surface'}`}>
                   <Calendar className="w-3.5 h-3.5 text-primary" />
                   {dateDisplay}
                 </span>
-                <span className="inline-flex items-center gap-1.5 text-primary font-mono font-bold">
-                  <Clock className="w-3.5 h-3.5" />
-                  {timeDisplay}h
-                </span>
+                {timeDisplay ? (
+                  <span className="inline-flex items-center gap-1.5 text-primary font-mono font-bold">
+                    <Clock className="w-3.5 h-3.5" />
+                    {timeDisplay}h
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1.5 text-tertiary font-mono">
+                    <Clock className="w-3.5 h-3.5" />
+                    Hora por confirmar
+                  </span>
+                )}
               </div>
               <span className="font-mono text-[11px] uppercase text-tertiary">
                 Jornada {matchData.round}

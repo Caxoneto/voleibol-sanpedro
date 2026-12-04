@@ -403,6 +403,8 @@ export interface FavbMatch {
   matchDate: string;
   dateStr: string;
   timeStr: string;
+  dateUnconfirmed?: boolean;
+  timeUnconfirmed?: boolean;
   venue: string;
   court?: string;
   locality?: string;
@@ -474,6 +476,8 @@ interface FavbJsonMatchDetails {
   awayTeam?: string;
   isClubHome?: boolean;
   matchDateIso?: string;
+  dateUnconfirmed?: boolean;
+  timeUnconfirmed?: boolean;
   venue?: string;
   court?: string;
   locality?: string;
@@ -496,18 +500,24 @@ interface CacheState {
 
 const CACHE_TTL_MS = 20 * 1000; // 20 segundos de caché para reflejar cambios en vivo rápidamente
 const ROSTER_CACHE_TTL_MS = 60 * 1000; // 60 segundos para plantillas salvo force=true
-const FAVB_FETCH_CONCURRENCY = 5;
+const FAVB_FETCH_CONCURRENCY = 8;
+const FAVB_FORCE_FETCH_CONCURRENCY = 10;
 
 const SPORTS_CACHE_KEYS = {
-  matches: 'favb_matches_v1',
-  rosters: 'favb_rosters_v1',
-  standings: 'favb_standings_v1',
+  matches: 'favb_matches_v2',
+  rosters: 'favb_rosters_v2',
+  standings: 'favb_standings_v2',
 } as const;
+
+export interface SyncRefreshOptions {
+  cooldownMs?: number;
+}
 
 let lastForceSyncTime = 0;
 let lastForceStandingsTime = 0;
 let lastForceRostersTime = 0;
 const MIN_FORCE_COOLDOWN_MS = 3 * 1000;
+export const PUBLIC_FORCE_COOLDOWN_MS = 15 * 1000;
 
 let cache: CacheState = {
   lastSync: 0,
@@ -747,17 +757,29 @@ export async function fetchMatchDetailsJson(favbId: string): Promise<FavbJsonMat
     const awayTeam = p.visitante?.nombre ? String(p.visitante.nombre).trim() : undefined;
     const isClubHome = homeTeam ? homeTeam.toUpperCase().includes('SAN PEDRO') : undefined;
 
+    const hasValidDate = Boolean(
+      p.fecha && /^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha)) && String(p.fecha) !== '0000-00-00'
+    );
+    const hasValidTime = Boolean(
+      p.hora && /^\d{2}:\d{2}/.test(String(p.hora)) && String(p.hora) !== '00:00'
+    );
+
+    const dateUnconfirmed = !hasValidDate;
+    const timeUnconfirmed = !hasValidDate || !hasValidTime;
+
     let matchDateIso: string | undefined;
-    if (p.fecha && /^\d{4}-\d{2}-\d{2}$/.test(String(p.fecha)) && p.fecha !== '0000-00-00') {
-      const hora =
-        p.hora && /^\d{2}:\d{2}/.test(String(p.hora)) && p.hora !== '00:00'
-          ? String(p.hora).slice(0, 5)
-          : '12:00';
+    if (hasValidDate) {
+      const hora = hasValidTime ? String(p.hora).slice(0, 5) : '12:00';
       matchDateIso = madridDateTimeToUtcIso(String(p.fecha), hora);
+    } else {
+      matchDateIso = '';
+      if (status === 'SCHEDULED') {
+        statusText = 'Sin fecha';
+      }
     }
 
-    // Regla de 12 horas: si en favoley no se indica cambio de estado pasado 12h de la fecha programada y no hay parciales, marcar APLAZADO
-    if (status === 'SCHEDULED' && setScores.length === 0 && matchDateIso) {
+    // Regla de 12 horas: solo si hay fecha confirmada en favoley, pasaron >=12h sin cambio de estado y no hay parciales
+    if (hasValidDate && status === 'SCHEDULED' && setScores.length === 0 && matchDateIso) {
       const scheduledTime = new Date(matchDateIso).getTime();
       if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
         status = 'POSTPONED';
@@ -900,6 +922,8 @@ export async function fetchMatchDetailsJson(favbId: string): Promise<FavbJsonMat
       awayTeam,
       isClubHome,
       matchDateIso,
+      dateUnconfirmed,
+      timeUnconfirmed,
       venue,
       court,
       locality,
@@ -1106,6 +1130,83 @@ export async function fetchLiveMatchScore(
   }
 }
 
+function applyFavbDetailsToMatch(m: FavbMatch, details: FavbJsonMatchDetails): void {
+  if (details.homeTeam) m.homeTeam = details.homeTeam;
+  if (details.awayTeam) m.awayTeam = details.awayTeam;
+  if (details.isClubHome !== undefined) m.isClubHome = details.isClubHome;
+
+  if (details.dateUnconfirmed) {
+    // Nunca borrar la fecha de un partido ya finalizado si por anomalía viniera vacía
+    if (!(m.status === 'FINISHED' && m.matchDate)) {
+      m.dateUnconfirmed = true;
+      m.timeUnconfirmed = true;
+      m.matchDate = '';
+      m.dateStr = '';
+      m.timeStr = '';
+      if (!details.venue) {
+        m.venue = 'Por confirmar';
+        m.court = undefined;
+        m.locality = undefined;
+        m.googleMapsUrl = undefined;
+      }
+    }
+  } else if (details.matchDateIso) {
+    m.dateUnconfirmed = false;
+    m.timeUnconfirmed = Boolean(details.timeUnconfirmed);
+    m.matchDate = details.matchDateIso;
+    m.dateStr = formatMadridDateString(details.matchDateIso);
+    m.timeStr = details.timeUnconfirmed ? '' : formatMadridTime(details.matchDateIso);
+  }
+
+  if (details.venue) {
+    m.venue = details.venue;
+    m.court = details.court;
+    m.locality = details.locality;
+    m.googleMapsUrl = details.googleMapsUrl;
+  } else if (details.court !== undefined) {
+    m.court = details.court;
+  }
+  if (details.locality) m.locality = details.locality;
+  if (details.googleMapsUrl) m.googleMapsUrl = details.googleMapsUrl;
+
+  if (details.referees) m.referees = details.referees;
+  if (details.homeRoster) m.homeRoster = details.homeRoster;
+  if (details.awayRoster) m.awayRoster = details.awayRoster;
+
+  m.status = details.status;
+  m.statusText = details.statusText;
+  if (details.homeScore !== undefined) m.homeScore = details.homeScore;
+  else if (details.status === 'SCHEDULED' || details.status === 'POSTPONED' || details.status === 'CANCELLED') {
+    m.homeScore = undefined;
+  }
+  if (details.awayScore !== undefined) m.awayScore = details.awayScore;
+  else if (details.status === 'SCHEDULED' || details.status === 'POSTPONED' || details.status === 'CANCELLED') {
+    m.awayScore = undefined;
+  }
+  if (details.setScores.length > 0) {
+    m.setScores = details.setScores;
+  } else if (details.status === 'SCHEDULED' || details.status === 'POSTPONED' || details.status === 'CANCELLED') {
+    m.setScores = [];
+  }
+
+  m.lastChecked = new Date().toISOString();
+
+  if (!m.dateUnconfirmed && m.matchDate && m.status === 'SCHEDULED' && (!m.setScores || m.setScores.length === 0)) {
+    const scheduledTime = new Date(m.matchDate).getTime();
+    if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
+      m.status = 'POSTPONED';
+      m.statusText = 'Aplazado';
+    }
+  }
+
+  if (details.clubPersonas.length > 0) {
+    recordPersonasFromMatchDetails(m.teamId, details);
+    if (details.status === 'FINISHED') {
+      processedFinishedRosterMatchIds.add(m.id);
+    }
+  }
+}
+
 /**
  * Actualiza el estado, programación y marcador de un partido en la memoria consolidada
  */
@@ -1114,8 +1215,16 @@ export async function updateMatchLiveScore(
   simulateLive = false
 ): Promise<{ success: boolean; match?: FavbMatch; error?: string; rawScraped?: ScrapedMatchScore }> {
   if (cache.matches.length === 0) {
-    cache.matches = getConsolidatedOfficialMatches();
-    cache.lastSync = Date.now();
+    const neonCached = await readFavbSportsCache<{ matches: FavbMatch[]; lastSync: number }>(
+      SPORTS_CACHE_KEYS.matches
+    );
+    if (neonCached && Array.isArray(neonCached.data.matches) && neonCached.data.matches.length > 0) {
+      cache.matches = neonCached.data.matches;
+      cache.lastSync = neonCached.lastSync || Date.now();
+    } else {
+      cache.matches = getConsolidatedOfficialMatches();
+      cache.lastSync = Date.now();
+    }
   }
 
   const cleanId = matchId.startsWith('favb-') ? matchId : `favb-${matchId}`;
@@ -1148,29 +1257,13 @@ export async function updateMatchLiveScore(
   ]);
 
   if (jsonDetails) {
-    if (jsonDetails.homeTeam) match.homeTeam = jsonDetails.homeTeam;
-    if (jsonDetails.awayTeam) match.awayTeam = jsonDetails.awayTeam;
-    if (jsonDetails.isClubHome !== undefined) match.isClubHome = jsonDetails.isClubHome;
-    if (jsonDetails.matchDateIso) {
-      match.matchDate = jsonDetails.matchDateIso;
-      match.dateStr = formatMadridDateString(jsonDetails.matchDateIso);
-      match.timeStr = formatMadridTime(jsonDetails.matchDateIso);
-    }
-    if (jsonDetails.venue) match.venue = jsonDetails.venue;
-    if (jsonDetails.court) match.court = jsonDetails.court;
-    if (jsonDetails.locality) match.locality = jsonDetails.locality;
-    if (jsonDetails.googleMapsUrl) match.googleMapsUrl = jsonDetails.googleMapsUrl;
-    if (jsonDetails.referees) match.referees = jsonDetails.referees;
-    if (jsonDetails.homeRoster) match.homeRoster = jsonDetails.homeRoster;
-    if (jsonDetails.awayRoster) match.awayRoster = jsonDetails.awayRoster;
-    if (jsonDetails.clubPersonas.length > 0) {
-      recordPersonasFromMatchDetails(match.teamId, jsonDetails);
-    }
+    applyFavbDetailsToMatch(match, jsonDetails);
   }
 
   if (scraped && !('error' in scraped)) {
     match.status = scraped.status;
-    match.statusText = scraped.statusText;
+    match.statusText =
+      match.dateUnconfirmed && scraped.status === 'SCHEDULED' ? 'Sin fecha' : scraped.statusText;
     match.homeScore = scraped.homeScore;
     match.awayScore = scraped.awayScore;
     match.currentSetScore = scraped.currentSetScore;
@@ -1193,42 +1286,35 @@ export async function updateMatchLiveScore(
     }
     match.lastChecked = scraped.lastChecked;
 
-    // Regla de 12 horas si continúa figurando SCHEDULED sin parciales
-    if (match.status === 'SCHEDULED' && (!match.setScores || match.setScores.length === 0)) {
+    // Regla de 12 horas solo si hay fecha confirmada
+    if (!match.dateUnconfirmed && match.matchDate && match.status === 'SCHEDULED' && (!match.setScores || match.setScores.length === 0)) {
       const scheduledTime = new Date(match.matchDate).getTime();
       if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
         match.status = 'POSTPONED';
         match.statusText = 'Aplazado';
       }
     }
+
+    cache.lastSync = Date.now();
+    await writeFavbSportsCache(SPORTS_CACHE_KEYS.matches, {
+      lastSync: cache.lastSync,
+      matches: cache.matches,
+    });
 
     return { success: true, match, rawScraped: scraped };
   }
 
   if (jsonDetails) {
-    match.status = jsonDetails.status;
-    match.statusText = jsonDetails.statusText;
-    match.homeScore = jsonDetails.homeScore;
-    match.awayScore = jsonDetails.awayScore;
-    if (jsonDetails.setScores.length > 0) {
-      match.setScores = jsonDetails.setScores;
-    }
-    match.lastChecked = new Date().toISOString();
-
-    // Regla de 12 horas si continúa figurando SCHEDULED sin parciales
-    if (match.status === 'SCHEDULED' && (!match.setScores || match.setScores.length === 0)) {
-      const scheduledTime = new Date(match.matchDate).getTime();
-      if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
-        match.status = 'POSTPONED';
-        match.statusText = 'Aplazado';
-      }
-    }
-
+    cache.lastSync = Date.now();
+    await writeFavbSportsCache(SPORTS_CACHE_KEYS.matches, {
+      lastSync: cache.lastSync,
+      matches: cache.matches,
+    });
     return { success: true, match };
   }
 
-  // Si no hay respuesta remota, aplicar regla de 12h sobre la versión existente
-  if (match.status === 'SCHEDULED' && (!match.setScores || match.setScores.length === 0)) {
+  // Si no hay respuesta remota, aplicar regla de 12h sobre la versión existente solo si tiene fecha confirmada
+  if (!match.dateUnconfirmed && match.matchDate && match.status === 'SCHEDULED' && (!match.setScores || match.setScores.length === 0)) {
     const scheduledTime = new Date(match.matchDate).getTime();
     if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
       match.status = 'POSTPONED';
@@ -1301,14 +1387,18 @@ export async function getFastFavbMatchesSnapshot(): Promise<{
  * Obtiene y sincroniza datos de partidos de la FAVB desde favoley.net con concurrencia acotada,
  * singleflight y caché compartida en Neon (`sports_cache`).
  */
-export async function syncFavbData(forceRefresh = false): Promise<{
+export async function syncFavbData(
+  forceRefresh = false,
+  options?: SyncRefreshOptions
+): Promise<{
   success: boolean;
   matches: FavbMatch[];
   lastSync: Date;
   fromCache: boolean;
 }> {
   const now = Date.now();
-  if (forceRefresh && now - lastForceSyncTime < MIN_FORCE_COOLDOWN_MS && cache.matches.length > 0) {
+  const cooldownMs = Math.max(1000, options?.cooldownMs ?? MIN_FORCE_COOLDOWN_MS);
+  if (forceRefresh && now - lastForceSyncTime < cooldownMs && cache.matches.length > 0) {
     return {
       success: true,
       matches: cache.matches,
@@ -1331,7 +1421,7 @@ export async function syncFavbData(forceRefresh = false): Promise<{
   );
   if (neonCached && Array.isArray(neonCached.data.matches) && neonCached.data.matches.length > 0) {
     const ageMs = now - neonCached.lastSync;
-    if ((forceRefresh && ageMs < MIN_FORCE_COOLDOWN_MS) || (!forceRefresh && ageMs < CACHE_TTL_MS)) {
+    if ((forceRefresh && ageMs < cooldownMs) || (!forceRefresh && ageMs < CACHE_TTL_MS)) {
       cache.matches = neonCached.data.matches;
       cache.lastSync = neonCached.lastSync;
       return {
@@ -1353,75 +1443,63 @@ export async function syncFavbData(forceRefresh = false): Promise<{
 
   inFlightMatchesSync = (async () => {
     try {
+      const consolidatedBaseline = getConsolidatedOfficialMatches();
       if (cache.matches.length === 0) {
-        cache.matches =
-          neonCached && Array.isArray(neonCached.data.matches) && neonCached.data.matches.length > 0
-            ? neonCached.data.matches
-            : getConsolidatedOfficialMatches();
+        if (neonCached && Array.isArray(neonCached.data.matches) && neonCached.data.matches.length > 0) {
+          const neonMap = new Map(neonCached.data.matches.map((nm) => [nm.id, nm]));
+          cache.matches = consolidatedBaseline.map((bm) => neonMap.get(bm.id) || bm);
+          const seenIds = new Set(cache.matches.map((m) => m.id));
+          for (const nm of neonCached.data.matches) {
+            if (!seenIds.has(nm.id)) cache.matches.push(nm);
+          }
+        } else {
+          cache.matches = consolidatedBaseline;
+        }
+      } else {
+        const currentIds = new Set(cache.matches.map((m) => m.id));
+        for (const bm of consolidatedBaseline) {
+          if (!currentIds.has(bm.id)) cache.matches.push(bm);
+        }
       }
 
       const todayStr = formatMadridDateString(new Date());
-      const recent3DaysStr = formatMadridDateString(new Date(Date.now() - 3 * 24 * 60 * 60 * 1000));
-      const horizonDate = new Date(Date.now() + 14 * 24 * 60 * 60 * 1000);
-      const horizonStr = formatMadridDateString(horizonDate);
+      const recent4DaysStr = formatMadridDateString(new Date(Date.now() - 4 * 24 * 60 * 60 * 1000));
+      const horizon35Str = formatMadridDateString(new Date(Date.now() + 35 * 24 * 60 * 60 * 1000));
 
-      // 1. Partidos pasados sin cerrar, de los últimos 3 días (si forceRefresh) o de los próximos 14 días
-      const targetMatches = cache.matches.filter(
-        (m) =>
-          !m.id.startsWith('afade-') &&
-          ((m.dateStr <= todayStr && (m.status !== 'FINISHED' || !m.setScores || m.setScores.length === 0)) ||
-            (forceRefresh && m.dateStr >= recent3DaysStr && m.dateStr <= todayStr) ||
-            (m.dateStr >= todayStr && m.dateStr <= horizonStr))
-      );
+      // Con force=true inspeccionamos TODOS los partidos no finalizados + recientes sin cerrar/sin parciales
+      // Con force=false inspeccionamos pasados sin cerrar, sin fecha confirmada y próximos 35 días
+      const targetMatches = cache.matches.filter((m) => {
+        if (m.id.startsWith('afade-')) return false;
+        if (forceRefresh) {
+          return (
+            m.status !== 'FINISHED' ||
+            (Boolean(m.dateStr) && m.dateStr >= recent4DaysStr) ||
+            !m.setScores ||
+            m.setScores.length === 0
+          );
+        }
+        if (m.dateUnconfirmed || !m.dateStr) return true;
+        return (
+          (m.dateStr <= todayStr && (m.status !== 'FINISHED' || !m.setScores || m.setScores.length === 0)) ||
+          (m.dateStr >= todayStr && m.dateStr <= horizon35Str)
+        );
+      });
 
       if (targetMatches.length > 0) {
-        await mapWithConcurrency(targetMatches, FAVB_FETCH_CONCURRENCY, async (m) => {
+        const concurrency = forceRefresh ? FAVB_FORCE_FETCH_CONCURRENCY : FAVB_FETCH_CONCURRENCY;
+        await mapWithConcurrency(targetMatches, concurrency, async (m) => {
           const favbId = m.favbId || m.id.replace(/^favb-/, '');
           const details = await fetchMatchDetailsJson(favbId);
           if (details) {
-            m.status = details.status;
-            m.statusText = details.statusText;
-            if (details.homeScore !== undefined) m.homeScore = details.homeScore;
-            if (details.awayScore !== undefined) m.awayScore = details.awayScore;
-            if (details.setScores.length > 0) m.setScores = details.setScores;
-            if (details.homeTeam) m.homeTeam = details.homeTeam;
-            if (details.awayTeam) m.awayTeam = details.awayTeam;
-            if (details.isClubHome !== undefined) m.isClubHome = details.isClubHome;
-            if (details.matchDateIso) {
-              m.matchDate = details.matchDateIso;
-              m.dateStr = formatMadridDateString(details.matchDateIso);
-              m.timeStr = formatMadridTime(details.matchDateIso);
-            }
-            if (details.venue) m.venue = details.venue;
-            if (details.court) m.court = details.court;
-            if (details.locality) m.locality = details.locality;
-            if (details.googleMapsUrl) m.googleMapsUrl = details.googleMapsUrl;
-            if (details.referees) m.referees = details.referees;
-            if (details.homeRoster) m.homeRoster = details.homeRoster;
-            if (details.awayRoster) m.awayRoster = details.awayRoster;
-            m.lastChecked = new Date().toISOString();
-
-            if (m.status === 'SCHEDULED' && (!m.setScores || m.setScores.length === 0)) {
-              const scheduledTime = new Date(m.matchDate).getTime();
-              if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
-                m.status = 'POSTPONED';
-                m.statusText = 'Aplazado';
-              }
-            }
-
-            if (details.clubPersonas.length > 0) {
-              recordPersonasFromMatchDetails(m.teamId, details);
-              if (details.status === 'FINISHED') {
-                processedFinishedRosterMatchIds.add(m.id);
-              }
-            }
+            applyFavbDetailsToMatch(m, details);
           }
 
-          if (m.status === 'LIVE' || (m.dateStr === todayStr && m.status !== 'FINISHED')) {
+          if (m.status === 'LIVE' || (m.dateStr === todayStr && m.status !== 'FINISHED' && !m.dateUnconfirmed)) {
             const live = await fetchLiveMatchScore(favbId);
             if (live && !('error' in live)) {
               m.status = live.status;
-              m.statusText = live.statusText;
+              m.statusText =
+                m.dateUnconfirmed && live.status === 'SCHEDULED' ? 'Sin fecha' : live.statusText;
               if (live.homeScore !== undefined) m.homeScore = live.homeScore;
               if (live.awayScore !== undefined) m.awayScore = live.awayScore;
               m.currentSetScore = live.currentSetScore;
@@ -1432,12 +1510,25 @@ export async function syncFavbData(forceRefresh = false): Promise<{
         });
       }
 
-      // 2. Sincronizar simultáneamente las categorías de Liga AFADE
+      // 2. Sincronizar simultáneamente las categorías de Liga AFADE con upsert completo
       try {
-        const afadeRes = await syncAfadeData(forceRefresh);
+        const afadeRes = await syncAfadeData(forceRefresh, { cooldownMs });
         if (afadeRes.success && afadeRes.matches.length > 0) {
           const afadeMap = new Map(afadeRes.matches.map((m) => [m.id, m]));
-          cache.matches = cache.matches.map((m) => afadeMap.get(m.id) || m);
+          const seenAfadeIds = new Set<string>();
+          cache.matches = cache.matches.map((m) => {
+            const updated = afadeMap.get(m.id);
+            if (updated) {
+              seenAfadeIds.add(m.id);
+              return updated;
+            }
+            return m;
+          });
+          for (const am of afadeRes.matches) {
+            if (!seenAfadeIds.has(am.id)) {
+              cache.matches.push(am);
+            }
+          }
         }
       } catch (err) {
         console.error('Error sincronizando Liga AFADE:', err);
@@ -1479,6 +1570,8 @@ export function getConsolidatedOfficialMatches(): FavbMatch[] {
   const favbMatches: FavbMatch[] = FAVB_MATCHES.map((m) => {
     const team = teamMap.get(m.teamId);
     const category = team ? catMap.get(team.categoryId) : undefined;
+    const isDateUnconfirmed = Boolean(m.dateUnconfirmed || !m.matchDate);
+    const isTimeUnconfirmed = Boolean(isDateUnconfirmed || m.timeUnconfirmed);
 
     let homeScore: number | undefined = m.homeScore;
     let awayScore: number | undefined = m.awayScore;
@@ -1488,10 +1581,10 @@ export function getConsolidatedOfficialMatches(): FavbMatch[] {
     }
 
     let status = m.status;
-    let statusText = m.statusText;
+    let statusText = m.statusText || (isDateUnconfirmed && status === 'SCHEDULED' ? 'Sin fecha' : undefined);
 
-    // Regla de 12 horas: si un partido programado no tiene parciales y pasaron más de 12 horas sin estado de favoley, se marca APLAZADO
-    if (status === 'SCHEDULED' && (!m.setScores || m.setScores.length === 0)) {
+    // Regla de 12 horas: solo aplica cuando el partido tiene fecha confirmada
+    if (!isDateUnconfirmed && m.matchDate && status === 'SCHEDULED' && (!m.setScores || m.setScores.length === 0)) {
       const scheduledTime = new Date(m.matchDate).getTime();
       if (scheduledTime > 0 && Date.now() - scheduledTime >= 12 * 60 * 60 * 1000) {
         status = 'POSTPONED';
@@ -1510,9 +1603,11 @@ export function getConsolidatedOfficialMatches(): FavbMatch[] {
       round: m.round,
       homeTeam: m.homeTeamName,
       awayTeam: m.awayTeamName,
-      matchDate: m.matchDate,
-      dateStr: formatMadridDateString(m.matchDate),
-      timeStr: formatMadridTime(m.matchDate),
+      matchDate: isDateUnconfirmed ? '' : m.matchDate,
+      dateStr: isDateUnconfirmed ? '' : formatMadridDateString(m.matchDate),
+      timeStr: isDateUnconfirmed || isTimeUnconfirmed ? '' : formatMadridTime(m.matchDate),
+      dateUnconfirmed: isDateUnconfirmed || undefined,
+      timeUnconfirmed: isTimeUnconfirmed || undefined,
       venue: m.venueName,
       court: m.court,
       locality: m.locality,
@@ -1643,7 +1738,8 @@ function isRealCatalogPlayer(p: Player): boolean {
  */
 export async function syncFavbRosters(
   forceRefresh = false,
-  targetTeamId?: string
+  targetTeamId?: string,
+  options?: SyncRefreshOptions
 ): Promise<{
   success: boolean;
   players: Player[];
@@ -1652,10 +1748,11 @@ export async function syncFavbRosters(
   fromCache: boolean;
 }> {
   const now = Date.now();
+  const cooldownMs = Math.max(1000, options?.cooldownMs ?? MIN_FORCE_COOLDOWN_MS);
   if (
     forceRefresh &&
     !targetTeamId &&
-    now - lastForceRostersTime < MIN_FORCE_COOLDOWN_MS &&
+    now - lastForceRostersTime < cooldownMs &&
     rosterCache.players.length > 0
   ) {
     return {
@@ -1682,7 +1779,7 @@ export async function syncFavbRosters(
   }
 
   // Comprobar snapshot en Neon si no se pide refresco dirigido a un equipo concreto
-  if (!forceRefresh) {
+  if (!targetTeamId) {
     const neonCached = await readFavbSportsCache<{
       players: Player[];
       staff: Staff[];
@@ -1690,7 +1787,7 @@ export async function syncFavbRosters(
     }>(SPORTS_CACHE_KEYS.rosters);
     if (neonCached && Array.isArray(neonCached.data.players) && neonCached.data.players.length > 0) {
       const ageMs = now - neonCached.lastSync;
-      if ((forceRefresh && ageMs < MIN_FORCE_COOLDOWN_MS) || (!forceRefresh && ageMs < ROSTER_CACHE_TTL_MS)) {
+      if ((forceRefresh && ageMs < cooldownMs) || (!forceRefresh && ageMs < ROSTER_CACHE_TTL_MS)) {
         rosterCache = {
           lastSync: neonCached.lastSync,
           players: neonCached.data.players,
@@ -1724,10 +1821,50 @@ export async function syncFavbRosters(
         lastForceRostersTime = Date.now();
       }
       const tomorrowStr = formatMadridDateString(new Date(Date.now() + 36 * 60 * 60 * 1000));
-      const recent14DaysStr = formatMadridDateString(new Date(Date.now() - 14 * 24 * 60 * 60 * 1000));
-      const matchesByTeam = new Map<string, typeof FAVB_MATCHES>();
+      const lookbackDays = forceRefresh ? 28 : 14;
+      const recentDaysStr = formatMadridDateString(new Date(Date.now() - lookbackDays * 24 * 60 * 60 * 1000));
 
-      for (const m of FAVB_MATCHES) {
+      // Usar fechas actualizadas del snapshot de partidos cuando esté cargado
+      const cachedMatchById = new Map<string, FavbMatch>(
+        cache.matches.filter((cm) => !cm.id.startsWith('afade-')).map((cm) => [cm.id, cm])
+      );
+      type RosterSourceMatch = {
+        id: string;
+        teamId: string;
+        homeTeamName: string;
+        awayTeamName: string;
+        matchDate: string;
+        dateStr: string;
+        dateUnconfirmed: boolean;
+        status: FavbMatch['status'];
+        hasActa: boolean;
+      };
+      const matchesSource: RosterSourceMatch[] = FAVB_MATCHES.map((m) => {
+        const live = cachedMatchById.get(m.id);
+        const matchDate = live ? live.matchDate : m.matchDate;
+        const dateUnconfirmed = Boolean(live ? live.dateUnconfirmed || !live.matchDate : m.dateUnconfirmed || !m.matchDate);
+        const dateStr = dateUnconfirmed || !matchDate ? '' : formatMadridDateString(matchDate);
+        return {
+          id: m.id,
+          teamId: m.teamId,
+          homeTeamName: live?.homeTeam || m.homeTeamName,
+          awayTeamName: live?.awayTeam || m.awayTeamName,
+          matchDate,
+          dateStr,
+          dateUnconfirmed,
+          status: live?.status || m.status,
+          hasActa: Boolean(
+            (live?.homeRoster && live.homeRoster.length > 0) ||
+              (live?.awayRoster && live.awayRoster.length > 0) ||
+              (m.homeRoster && m.homeRoster.length > 0) ||
+              (m.awayRoster && m.awayRoster.length > 0)
+          ),
+        };
+      });
+
+      const matchesByTeam = new Map<string, RosterSourceMatch[]>();
+
+      for (const m of matchesSource) {
         const list = matchesByTeam.get(m.teamId) || [];
         list.push(m);
         matchesByTeam.set(m.teamId, list);
@@ -1756,11 +1893,13 @@ export async function syncFavbRosters(
         }
       }
 
-      const matchesToInspectMap = new Map<string, (typeof FAVB_MATCHES)[number]>();
+      const matchesToInspectMap = new Map<string, RosterSourceMatch>();
       for (const [tId, teamMatches] of Array.from(matchesByTeam.entries())) {
-        const sorted = [...teamMatches].sort(
-          (a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime()
-        );
+        const sorted = [...teamMatches].sort((a, b) => {
+          const ta = a.dateUnconfirmed || !a.matchDate ? Number.POSITIVE_INFINITY : new Date(a.matchDate).getTime();
+          const tb = b.dateUnconfirmed || !b.matchDate ? Number.POSITIVE_INFINITY : new Date(b.matchDate).getTime();
+          return ta - tb;
+        });
         const isTargetTeam = Boolean(targetTeamId && tId === targetTeamId);
         const baseRealPlayersCount = FAVB_PLAYERS.filter((p) => {
           const ext = p as Player & { secondaryTeamIds?: string[] };
@@ -1771,14 +1910,18 @@ export async function syncFavbRosters(
         }).length;
 
         sorted.forEach((m, idx) => {
-          const dStr = formatMadridDateString(m.matchDate);
+          const dStr = m.dateStr;
+          const hasConfirmedDate = !m.dateUnconfirmed && Boolean(dStr);
           const isRecentOrPending =
-            (dStr >= recent14DaysStr && dStr <= tomorrowStr) ||
-            (dStr <= tomorrowStr && m.status !== 'FINISHED');
+            hasConfirmedDate &&
+            ((dStr >= recentDaysStr && dStr <= tomorrowStr) ||
+              (dStr <= tomorrowStr && m.status !== 'FINISHED'));
+          const isFinishedMissingActa = forceRefresh && m.status === 'FINISHED' && !m.hasActa;
           if (
-            (isTargetTeam && (dStr <= tomorrowStr || idx < 2)) ||
-            (baseRealPlayersCount < 6 && (dStr <= tomorrowStr || idx < 2)) ||
-            isRecentOrPending
+            (isTargetTeam && ((hasConfirmedDate && dStr <= tomorrowStr) || idx < 2)) ||
+            (baseRealPlayersCount < 6 && ((hasConfirmedDate && dStr <= tomorrowStr) || idx < 2)) ||
+            isRecentOrPending ||
+            isFinishedMissingActa
           ) {
             if (!processedFinishedRosterMatchIds.has(m.id)) {
               matchesToInspectMap.set(m.id, m);
@@ -1789,7 +1932,8 @@ export async function syncFavbRosters(
 
       const matchesToInspect = Array.from(matchesToInspectMap.values());
       if (matchesToInspect.length > 0) {
-        await mapWithConcurrency(matchesToInspect, FAVB_FETCH_CONCURRENCY, async (m) => {
+        const rosterConcurrency = forceRefresh ? FAVB_FORCE_FETCH_CONCURRENCY : FAVB_FETCH_CONCURRENCY;
+        await mapWithConcurrency(matchesToInspect, rosterConcurrency, async (m) => {
           const numId = m.id.replace(/^favb-/, '');
           const details = await fetchMatchDetailsJson(numId);
           if (details && details.clubPersonas.length > 0) {
@@ -1901,7 +2045,7 @@ export async function syncFavbRosters(
         const mergedReal = Array.from(realByKey.values()).sort((a, b) => a.number - b.number);
         updatedPlayers.push(...mergedReal);
 
-        // Fusionar Cuerpo Técnico (Staff) del equipo
+        // Fusionar Cuerpo Técnico (Staff) del equipo deduplicando apellidos sueltos cubiertos por nombre completo
         const fallbackStaff = FAVB_STAFF.filter((s) => s.teamId === teamId);
         const scrapedStaffList = scrapedMap
           ? Array.from(scrapedMap.values()).filter((sp) => isStaffPersona(sp))
@@ -1909,34 +2053,53 @@ export async function syncFavbRosters(
         const hasRealScrapedStaff = scrapedStaffList.length > 0;
 
         const staffByKey = new Map<string, Staff>();
+        const upsertTeamStaff = (candidate: Staff) => {
+          const cKey = normalizeNameKey(candidate.name);
+          if (!cKey) return;
+          if (staffByKey.has(cKey)) return;
+
+          const cTokens = cKey.split(' ').filter(Boolean);
+          if (cTokens.length === 1) {
+            const covered = Array.from(staffByKey.keys()).some((k) =>
+              k.split(' ').includes(cTokens[0])
+            );
+            if (covered) return;
+          } else {
+            for (const existingKey of Array.from(staffByKey.keys())) {
+              const exTokens = existingKey.split(' ').filter(Boolean);
+              if (exTokens.length === 1 && cTokens.includes(exTokens[0])) {
+                const old = staffByKey.get(existingKey)!;
+                staffByKey.delete(existingKey);
+                staffByKey.set(cKey, { ...old, name: candidate.name });
+                return;
+              }
+            }
+          }
+          staffByKey.set(cKey, { ...candidate });
+        };
+
         for (const st of fallbackStaff) {
           if (hasRealScrapedStaff && st.name.toLowerCase().includes('entrenador/a oficial')) {
             continue;
           }
-          staffByKey.set(normalizeNameKey(st.name), { ...st });
+          upsertTeamStaff(st);
         }
         for (const cs of rosterCache.staff.filter((s) => s.teamId === teamId)) {
           if (!cs.name.toLowerCase().includes('entrenador/a oficial')) {
-            const key = normalizeNameKey(cs.name);
-            if (!staffByKey.has(key)) {
-              staffByKey.set(key, { ...cs });
-            }
+            upsertTeamStaff(cs);
           }
         }
 
         if (hasRealScrapedStaff) {
           for (const sp of scrapedStaffList) {
             const cleanName = formatCoachFullName(sp.nombre);
-            const key = normalizeNameKey(cleanName);
-            if (!key || staffByKey.has(key)) continue;
-
             const tUpper = sp.tipo.toUpperCase().trim();
             const role: StaffRole =
               tUpper === 'C' || (tUpper.includes('ENTRENADOR') && !tUpper.includes('2'))
                 ? 'HEAD_COACH'
                 : 'ASSISTANT';
 
-            staffByKey.set(key, {
+            upsertTeamStaff({
               id: buildDeterministicStaffId(teamId, cleanName),
               teamId,
               name: cleanName,
@@ -2078,14 +2241,18 @@ function parseFavbStandingsHtml(html: string, catId: string): Standings[] {
  * Sincroniza en tiempo real las tablas de clasificación desde favoley.net y ligaafade.es
  * con concurrencia acotada, singleflight y snapshot compartido en Neon (`sports_cache`).
  */
-export async function syncFavbStandings(forceRefresh = false): Promise<{
+export async function syncFavbStandings(
+  forceRefresh = false,
+  options?: SyncRefreshOptions
+): Promise<{
   success: boolean;
   standings: Standings[];
   lastSync: Date;
   fromCache: boolean;
 }> {
   const now = Date.now();
-  if (forceRefresh && now - lastForceStandingsTime < MIN_FORCE_COOLDOWN_MS && standingsCache.standings.length > 0) {
+  const cooldownMs = Math.max(1000, options?.cooldownMs ?? MIN_FORCE_COOLDOWN_MS);
+  if (forceRefresh && now - lastForceStandingsTime < cooldownMs && standingsCache.standings.length > 0) {
     return {
       success: true,
       standings: standingsCache.standings,
@@ -2112,7 +2279,7 @@ export async function syncFavbStandings(forceRefresh = false): Promise<{
   );
   if (neonCached && Array.isArray(neonCached.data.standings) && neonCached.data.standings.length > 0) {
     const ageMs = now - neonCached.lastSync;
-    if ((forceRefresh && ageMs < MIN_FORCE_COOLDOWN_MS) || (!forceRefresh && ageMs < CACHE_TTL_MS)) {
+    if ((forceRefresh && ageMs < cooldownMs) || (!forceRefresh && ageMs < CACHE_TTL_MS)) {
       standingsCache = {
         lastSync: neonCached.lastSync,
         standings: neonCached.data.standings,

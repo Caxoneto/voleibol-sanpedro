@@ -54,12 +54,15 @@ export default async function HomePage() {
     const live = liveMap.get(m.id);
     const videoUrl = recordings[m.id] || m.videoUrl;
     if (!live) return { ...m, videoUrl };
+    const isDateUnconfirmed = Boolean(live.dateUnconfirmed || !live.matchDate);
     return {
       ...m,
       homeTeamName: live.homeTeam || m.homeTeamName,
       awayTeamName: live.awayTeam || m.awayTeamName,
       isClubHome: live.isClubHome ?? m.isClubHome,
-      matchDate: live.matchDate || m.matchDate,
+      matchDate: isDateUnconfirmed ? '' : live.matchDate || m.matchDate,
+      dateUnconfirmed: isDateUnconfirmed || undefined,
+      timeUnconfirmed: live.timeUnconfirmed,
       venueName: live.venue || m.venueName,
       status: live.status,
       statusText: live.statusText ?? m.statusText,
@@ -79,6 +82,7 @@ export default async function HomePage() {
       live.teamId ||
       teams.find((t) => t.categoryId === live.categoryId)?.id ||
       'team-sf';
+    const isDateUnconfirmed = Boolean(live.dateUnconfirmed || !live.matchDate);
     mergedMatches.push({
       id: live.id,
       teamId: resolvedTeamId,
@@ -86,7 +90,9 @@ export default async function HomePage() {
       homeTeamName: live.homeTeam,
       awayTeamName: live.awayTeam,
       isClubHome: live.isClubHome,
-      matchDate: live.matchDate,
+      matchDate: isDateUnconfirmed ? '' : live.matchDate,
+      dateUnconfirmed: isDateUnconfirmed || undefined,
+      timeUnconfirmed: live.timeUnconfirmed,
       venueName: live.venue,
       status: live.status,
       statusText: live.statusText,
@@ -98,16 +104,19 @@ export default async function HomePage() {
     });
   }
 
-  const matches = mergedMatches.sort(
-    (a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime()
-  );
+  const matches = mergedMatches.sort((a, b) => {
+    const ta = a.dateUnconfirmed || !a.matchDate ? Number.POSITIVE_INFINITY : new Date(a.matchDate).getTime();
+    const tb = b.dateUnconfirmed || !b.matchDate ? Number.POSITIVE_INFINITY : new Date(b.matchDate).getTime();
+    return ta - tb;
+  });
 
-  // Seleccionar el partido destacado entre los partidos EN JUEGO (LIVE) o el PRÓXIMO pendiente (SCHEDULED) más cercano (excluyendo descanso y aplazados)
+  // Seleccionar el partido destacado entre los partidos EN JUEGO (LIVE) o el PRÓXIMO pendiente (SCHEDULED) con fecha confirmada
   const pendingMatches = matches
     .filter((m) => {
       if (isRestMatch(m)) return false;
       if (m.status === 'LIVE') return true;
       if (m.status === 'SCHEDULED') {
+        if (m.dateUnconfirmed || !m.matchDate) return false;
         const isPast12h = nowMs - new Date(m.matchDate).getTime() >= 12 * 60 * 60 * 1000;
         return !isPast12h;
       }
@@ -147,8 +156,10 @@ export default async function HomePage() {
         homeTeamName: m.homeTeamName,
         awayTeamName: m.awayTeamName,
         isClubHome: m.isClubHome,
-        matchDate: m.matchDate,
-        dateStr: formatMadridDateString(m.matchDate),
+        matchDate: m.dateUnconfirmed || !m.matchDate ? '' : m.matchDate,
+        dateStr: m.dateUnconfirmed || !m.matchDate ? '' : formatMadridDateString(m.matchDate),
+        dateUnconfirmed: m.dateUnconfirmed || !m.matchDate || undefined,
+        timeUnconfirmed: m.timeUnconfirmed,
         status: m.status,
         statusText: m.statusText,
         homeScore: 'homeScore' in m ? (m.homeScore as number | undefined) : undefined,

@@ -108,7 +108,9 @@ export interface Match {
   court?: string;
   locality?: string;
   googleMapsUrl?: string;
-  matchDate: string; // ISO string in UTC
+  matchDate: string; // ISO string in UTC, o '' cuando dateUnconfirmed === true
+  dateUnconfirmed?: boolean;
+  timeUnconfirmed?: boolean;
   status: MatchStatus;
   statusText?: string;
   setScores: SetScore[];

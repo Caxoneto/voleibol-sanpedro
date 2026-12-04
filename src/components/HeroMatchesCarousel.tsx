@@ -31,6 +31,8 @@ export interface HeroCarouselMatchItem {
   isClubHome: boolean;
   matchDate: string;
   dateStr: string;
+  dateUnconfirmed?: boolean;
+  timeUnconfirmed?: boolean;
   status: 'SCHEDULED' | 'FINISHED' | 'LIVE' | 'POSTPONED' | 'CANCELLED';
   statusText?: string;
   homeScore?: number;
@@ -107,15 +109,26 @@ function mapSyncRecordToCarouselItem(
     'cat-senior-fem';
   const catMeta = CATEGORY_META_BY_ID.get(resolvedCatId);
 
-  const matchDate =
-    (typeof live.matchDate === 'string' && live.matchDate) ||
-    existing?.matchDate ||
-    new Date().toISOString();
-  const dateStr =
-    (typeof live.dateStr === 'string' && live.dateStr) ||
-    formatMadridDateString(matchDate) ||
-    existing?.dateStr ||
-    '';
+  const dateUnconfirmed =
+    typeof live.dateUnconfirmed === 'boolean'
+      ? live.dateUnconfirmed
+      : !live.matchDate && Boolean(existing?.dateUnconfirmed);
+  const timeUnconfirmed =
+    typeof live.timeUnconfirmed === 'boolean'
+      ? live.timeUnconfirmed
+      : dateUnconfirmed || existing?.timeUnconfirmed;
+
+  const matchDate = dateUnconfirmed
+    ? ''
+    : (typeof live.matchDate === 'string' && live.matchDate) ||
+      existing?.matchDate ||
+      new Date().toISOString();
+  const dateStr = dateUnconfirmed
+    ? ''
+    : (typeof live.dateStr === 'string' && live.dateStr) ||
+      formatMadridDateString(matchDate) ||
+      existing?.dateStr ||
+      '';
 
   const status = parseMatchStatus(live.status, existing?.status || 'SCHEDULED');
 
@@ -146,6 +159,8 @@ function mapSyncRecordToCarouselItem(
     isClubHome: typeof live.isClubHome === 'boolean' ? live.isClubHome : existing?.isClubHome ?? false,
     matchDate,
     dateStr,
+    dateUnconfirmed: dateUnconfirmed || undefined,
+    timeUnconfirmed: timeUnconfirmed || undefined,
     status,
     statusText: typeof live.statusText === 'string' ? live.statusText : existing?.statusText,
     homeScore: typeof live.homeScore === 'number' ? live.homeScore : existing?.homeScore,
@@ -202,7 +217,7 @@ function getTabMatches(
 
   if (tab === 'today') {
     return candidates
-      .filter((m) => m.status === 'LIVE' || m.dateStr === todayStr)
+      .filter((m) => m.status === 'LIVE' || (!m.dateUnconfirmed && Boolean(m.dateStr) && m.dateStr === todayStr))
       .sort((a, b) => {
         const rankDiff = getTodayPriorityRank(a.status) - getTodayPriorityRank(b.status);
         if (rankDiff !== 0) return rankDiff;
@@ -219,7 +234,7 @@ function getTabMatches(
 
   if (tab === 'finished') {
     const todayFinished = candidates
-      .filter((m) => m.status === 'FINISHED' && m.dateStr === todayStr)
+      .filter((m) => m.status === 'FINISHED' && !m.dateUnconfirmed && m.dateStr === todayStr)
       .sort((a, b) => {
         const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
         if (tDiff !== 0) return tDiff;
@@ -227,7 +242,7 @@ function getTabMatches(
       });
 
     const pastFinished = candidates
-      .filter((m) => m.status === 'FINISHED' && m.dateStr < todayStr)
+      .filter((m) => m.status === 'FINISHED' && !m.dateUnconfirmed && Boolean(m.dateStr) && m.dateStr < todayStr)
       .sort((a, b) => {
         const tDiff = new Date(b.matchDate).getTime() - new Date(a.matchDate).getTime();
         if (tDiff !== 0) return tDiff;
@@ -239,13 +254,13 @@ function getTabMatches(
     return [...todayFinished, ...pastFinished.slice(0, neededFromPast)];
   }
 
-  // tab === 'upcoming'
+  // tab === 'upcoming' (excluir partidos sin fecha confirmada para no mostrar fechas ficticias en portada)
   if (categoryId !== 'ALL') {
     const futureForCat = candidates
-      .filter((m) => m.status === 'SCHEDULED' && m.dateStr > todayStr)
+      .filter((m) => m.status === 'SCHEDULED' && !m.dateUnconfirmed && Boolean(m.dateStr) && m.dateStr > todayStr)
       .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
     const fallbackForCat = candidates
-      .filter((m) => m.status === 'SCHEDULED' && m.dateStr >= todayStr)
+      .filter((m) => m.status === 'SCHEDULED' && !m.dateUnconfirmed && Boolean(m.dateStr) && m.dateStr >= todayStr)
       .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
     const source = futureForCat.length > 0 ? futureForCat : fallbackForCat;
     return source.slice(0, 4);
@@ -253,7 +268,7 @@ function getTabMatches(
 
   const byCategory = new Map<string, HeroCarouselMatchItem>();
   const scheduledFuture = candidates
-    .filter((m) => m.status === 'SCHEDULED' && m.dateStr > todayStr)
+    .filter((m) => m.status === 'SCHEDULED' && !m.dateUnconfirmed && Boolean(m.dateStr) && m.dateStr > todayStr)
     .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
 
   for (const m of scheduledFuture) {
@@ -263,7 +278,7 @@ function getTabMatches(
   }
 
   const allScheduled = candidates
-    .filter((m) => m.status === 'SCHEDULED')
+    .filter((m) => m.status === 'SCHEDULED' && !m.dateUnconfirmed && Boolean(m.matchDate))
     .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
 
   for (const m of allScheduled) {
@@ -425,13 +440,16 @@ export default function HeroMatchesCarousel({
     setIsDragging(false);
   };
 
-  // Actualizar un partido individual desde caché compartida/federación (sin ?force=true en cliente público)
+  // Actualizar un partido individual (con ?force=true en pulsación manual del usuario)
   const refreshSingleMatch = useCallback(async (matchId: string, silent = false) => {
     if (!silent) {
       setRefreshingIds((prev) => new Set(prev).add(matchId));
     }
     try {
-      const res = await fetch(`/api/favb/match/${encodeURIComponent(matchId)}`, { cache: 'no-store' });
+      const res = await fetch(
+        `/api/favb/match/${encodeURIComponent(matchId)}${silent ? '' : '?force=true'}`,
+        { cache: 'no-store' }
+      );
       if (!res.ok) return;
       const data = await res.json();
       if (data && data.success && data.match) {
@@ -451,7 +469,7 @@ export default function HeroMatchesCarousel({
         });
 
         try {
-          const cachedRaw = window.localStorage.getItem('cdv_synced_matches_v8');
+          const cachedRaw = window.localStorage.getItem('cdv_synced_matches_v9');
           if (cachedRaw) {
             const parsed = JSON.parse(cachedRaw);
             if (Array.isArray(parsed.matches)) {
@@ -464,6 +482,8 @@ export default function HeroMatchesCarousel({
                       isClubHome: updated.isClubHome ?? cm.isClubHome,
                       matchDate: updated.matchDate ?? cm.matchDate,
                       dateStr: updated.dateStr ?? cm.dateStr,
+                      dateUnconfirmed: updated.dateUnconfirmed,
+                      timeUnconfirmed: updated.timeUnconfirmed,
                       status: updatedStatus,
                       statusText: updated.statusText ?? cm.statusText,
                       homeScore: updated.homeScore ?? cm.homeScore,
@@ -477,7 +497,7 @@ export default function HeroMatchesCarousel({
                   : cm
               );
               window.localStorage.setItem(
-                'cdv_synced_matches_v8',
+                'cdv_synced_matches_v9',
                 JSON.stringify({
                   matches: updatedList,
                   lastSync: new Date().toISOString(),
@@ -544,7 +564,8 @@ export default function HeroMatchesCarousel({
     };
 
     try {
-      const cached = window.localStorage.getItem('cdv_synced_matches_v8');
+      window.localStorage.removeItem('cdv_synced_matches_v8');
+      const cached = window.localStorage.getItem('cdv_synced_matches_v9');
       if (cached) {
         const parsed = JSON.parse(cached);
         if (Array.isArray(parsed.matches) && parsed.matches.length > 0) {
@@ -567,7 +588,7 @@ export default function HeroMatchesCarousel({
                 ({ homeRoster: _h, awayRoster: _a, ...rest }) => rest
               );
               window.localStorage.setItem(
-                'cdv_synced_matches_v8',
+                'cdv_synced_matches_v9',
                 JSON.stringify({
                   matches: safeMatches,
                   lastSync: data.lastSync || new Date().toISOString(),
@@ -1289,10 +1310,18 @@ export default function HeroMatchesCarousel({
                       </span>
                     ) : isFinished ? (
                       <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
-                        Final ·{' '}
-                        {match.dateStr === effectiveTodayStr
-                          ? 'Hoy'
-                          : formatMadridDate(match.matchDate, { day: 'numeric', month: 'short' })}
+                        Final
+                        {!match.dateUnconfirmed && match.matchDate
+                          ? ` · ${
+                              match.dateStr === effectiveTodayStr
+                                ? 'Hoy'
+                                : formatMadridDate(match.matchDate, { day: 'numeric', month: 'short' })
+                            }`
+                          : ''}
+                      </span>
+                    ) : match.dateUnconfirmed || !match.matchDate ? (
+                      <span className="text-[10px] font-semibold text-amber-300/90">
+                        Fecha por confirmar
                       </span>
                     ) : (
                       <span className="text-[10px] font-semibold text-tertiary capitalize">

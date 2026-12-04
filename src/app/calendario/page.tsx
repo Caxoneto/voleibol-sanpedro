@@ -57,7 +57,7 @@ interface RoundSummary {
   earliestPendingTime: number;
 }
 
-const MATCHES_STORAGE_KEY = 'cdv_synced_matches_v8';
+const MATCHES_STORAGE_KEY = 'cdv_synced_matches_v9';
 
 function formatSyncHourMadrid(iso?: string): string {
   try {
@@ -132,6 +132,9 @@ export default function CalendarioPage() {
           ? (live.status as Match['status'])
           : 'SCHEDULED';
 
+      const isDateUnconfirmed = Boolean(live.dateUnconfirmed || !live.matchDate);
+      const isTimeUnconfirmed = Boolean(isDateUnconfirmed || live.timeUnconfirmed);
+
       return {
         id: String(live.id),
         teamId: typeof live.teamId === 'string' ? live.teamId : '',
@@ -139,7 +142,9 @@ export default function CalendarioPage() {
         homeTeamName: homeName,
         awayTeamName: awayName,
         isClubHome: Boolean(live.isClubHome),
-        matchDate: typeof live.matchDate === 'string' ? live.matchDate : new Date().toISOString(),
+        matchDate: isDateUnconfirmed ? '' : String(live.matchDate),
+        dateUnconfirmed: isDateUnconfirmed || undefined,
+        timeUnconfirmed: isTimeUnconfirmed || undefined,
         venueName:
           typeof live.venue === 'string' && live.venue
             ? live.venue
@@ -172,49 +177,46 @@ export default function CalendarioPage() {
   const handleActaMatchUpdated = (updated: Record<string, any>) => {
     if (!updated) return;
     const matchId = updated.id || (updated.favbId ? `favb-${updated.favbId}` : '');
-    setAllMatches((prev) =>
-      prev.map((m) => {
-        if (m.id !== matchId && m.id !== updated.id) return m;
-        return {
-          ...m,
-          homeTeamName: updated.homeTeam || updated.homeTeamName || m.homeTeamName,
-          awayTeamName: updated.awayTeam || updated.awayTeamName || m.awayTeamName,
-          venueName: updated.venue || updated.venueName || m.venueName,
-          court: updated.court ?? m.court,
-          locality: updated.locality ?? m.locality,
-          googleMapsUrl: updated.googleMapsUrl ?? m.googleMapsUrl,
-          referees: updated.referees ?? m.referees,
-          homeRoster: updated.homeRoster ?? m.homeRoster,
-          awayRoster: updated.awayRoster ?? m.awayRoster,
-          status: updated.status ?? m.status,
-          statusText: updated.statusText ?? m.statusText,
-          setScores:
-            Array.isArray(updated.setScores) && updated.setScores.length > 0
-              ? updated.setScores
-              : m.setScores,
-        };
-      })
-    );
-    setSelectedActaMatch((prev) => {
-      if (!prev || (prev.id !== matchId && prev.id !== updated.id)) return prev;
+    const mergeUpdated = (m: Match): Match => {
+      const nextDateUnconfirmed =
+        updated.dateUnconfirmed !== undefined ? Boolean(updated.dateUnconfirmed) : m.dateUnconfirmed;
+      const nextTimeUnconfirmed =
+        updated.timeUnconfirmed !== undefined ? Boolean(updated.timeUnconfirmed) : m.timeUnconfirmed;
+      const nextMatchDate = nextDateUnconfirmed
+        ? ''
+        : typeof updated.matchDate === 'string'
+        ? updated.matchDate
+        : m.matchDate;
       return {
-        ...prev,
-        homeTeamName: updated.homeTeam || updated.homeTeamName || prev.homeTeamName,
-        awayTeamName: updated.awayTeam || updated.awayTeamName || prev.awayTeamName,
-        venueName: updated.venue || updated.venueName || prev.venueName,
-        court: updated.court ?? prev.court,
-        locality: updated.locality ?? prev.locality,
-        googleMapsUrl: updated.googleMapsUrl ?? prev.googleMapsUrl,
-        referees: updated.referees ?? prev.referees,
-        homeRoster: updated.homeRoster ?? prev.homeRoster,
-        awayRoster: updated.awayRoster ?? prev.awayRoster,
-        status: updated.status ?? prev.status,
-        statusText: updated.statusText ?? prev.statusText,
+        ...m,
+        homeTeamName: updated.homeTeam || updated.homeTeamName || m.homeTeamName,
+        awayTeamName: updated.awayTeam || updated.awayTeamName || m.awayTeamName,
+        matchDate: nextMatchDate,
+        dateUnconfirmed: nextDateUnconfirmed,
+        timeUnconfirmed: nextTimeUnconfirmed,
+        venueName: updated.venue || updated.venueName || m.venueName,
+        court: updated.court ?? m.court,
+        locality: updated.locality ?? m.locality,
+        googleMapsUrl: updated.googleMapsUrl ?? m.googleMapsUrl,
+        referees: updated.referees ?? m.referees,
+        homeRoster: updated.homeRoster ?? m.homeRoster,
+        awayRoster: updated.awayRoster ?? m.awayRoster,
+        homeScore: updated.homeScore ?? m.homeScore,
+        awayScore: updated.awayScore ?? m.awayScore,
+        status: updated.status ?? m.status,
+        statusText: updated.statusText ?? m.statusText,
         setScores:
           Array.isArray(updated.setScores) && updated.setScores.length > 0
             ? updated.setScores
-            : prev.setScores,
+            : m.setScores,
       };
+    };
+    setAllMatches((prev) =>
+      prev.map((m) => (m.id === matchId || m.id === updated.id ? mergeUpdated(m) : m))
+    );
+    setSelectedActaMatch((prev) => {
+      if (!prev || (prev.id !== matchId && prev.id !== updated.id)) return prev;
+      return mergeUpdated(prev);
     });
   };
 
@@ -239,7 +241,9 @@ export default function CalendarioPage() {
     async (manual = false) => {
       if (manual) setSyncing(true);
       try {
-        const res = await fetch('/api/favb/sync', { cache: 'no-store' });
+        const res = await fetch(`/api/favb/sync${manual ? '?force=true' : ''}`, {
+          cache: 'no-store',
+        });
         const data = await res.json();
         if (res.ok && data.success && Array.isArray(data.matches) && data.matches.length > 0) {
           applyLiveMatches(data.matches);
@@ -281,6 +285,7 @@ export default function CalendarioPage() {
 
   useEffect(() => {
     try {
+      window.localStorage.removeItem('cdv_synced_matches_v8');
       const cached = window.localStorage.getItem(MATCHES_STORAGE_KEY);
       if (cached) {
         const parsed = JSON.parse(cached);
@@ -372,7 +377,12 @@ export default function CalendarioPage() {
 
         return true;
       })
-      .sort((a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime());
+      .sort((a, b) => {
+        const ta = a.dateUnconfirmed || !a.matchDate ? Number.POSITIVE_INFINITY : new Date(a.matchDate).getTime();
+        const tb = b.dateUnconfirmed || !b.matchDate ? Number.POSITIVE_INFINITY : new Date(b.matchDate).getTime();
+        if (ta !== tb) return ta - tb;
+        return a.round - b.round;
+      });
   }, [allMatches, selectedCategory, conditionFilter]);
 
   // 2. Agrupación por Jornadas (J1, J2, J3...)
@@ -388,12 +398,15 @@ export default function CalendarioPage() {
     const sortedRoundNums = Array.from(byRound.keys()).sort((a, b) => a - b);
 
     for (const roundNum of sortedRoundNums) {
-      const roundMatches = (byRound.get(roundNum) || []).sort(
-        (a, b) => new Date(a.matchDate).getTime() - new Date(b.matchDate).getTime()
-      );
+      const roundMatches = (byRound.get(roundNum) || []).sort((a, b) => {
+        const ta = a.dateUnconfirmed || !a.matchDate ? Number.POSITIVE_INFINITY : new Date(a.matchDate).getTime();
+        const tb = b.dateUnconfirmed || !b.matchDate ? Number.POSITIVE_INFINITY : new Date(b.matchDate).getTime();
+        return ta - tb;
+      });
       const playablePending = roundMatches.filter((m) => {
         if (isRestMatch(m)) return false;
         if (m.status === 'FINISHED' || m.status === 'POSTPONED' || m.status === 'CANCELLED') return false;
+        if (m.dateUnconfirmed || !m.matchDate) return true;
         if (nowMs !== null) {
           const isPast12h = nowMs - new Date(m.matchDate).getTime() >= 12 * 60 * 60 * 1000;
           if (m.status === 'SCHEDULED' && isPast12h) return false;
@@ -402,6 +415,7 @@ export default function CalendarioPage() {
       });
       const upcomingAny = roundMatches.filter((m) => {
         if (m.status === 'FINISHED' || m.status === 'POSTPONED' || m.status === 'CANCELLED') return false;
+        if (m.dateUnconfirmed || !m.matchDate) return true;
         if (nowMs !== null) {
           const isPast12h = nowMs - new Date(m.matchDate).getTime() >= 12 * 60 * 60 * 1000;
           return !isPast12h;
@@ -409,10 +423,11 @@ export default function CalendarioPage() {
         return true;
       });
       const effectiveUpcoming = playablePending.length > 0 ? playablePending : upcomingAny;
-      const firstMatch = roundMatches[0];
-      const dateLabel = firstMatch
-        ? formatMadridDate(firstMatch.matchDate, { day: 'numeric', month: 'short' })
-        : '';
+      const firstDatedMatch = roundMatches.find((m) => !m.dateUnconfirmed && Boolean(m.matchDate));
+      const datedUpcoming = effectiveUpcoming.find((m) => !m.dateUnconfirmed && Boolean(m.matchDate));
+      const dateLabel = firstDatedMatch
+        ? formatMadridDate(firstDatedMatch.matchDate, { day: 'numeric', month: 'short' })
+        : 'Sin fecha';
 
       summaries.push({
         round: roundNum,
@@ -420,10 +435,9 @@ export default function CalendarioPage() {
         dateLabel,
         hasPending: effectiveUpcoming.length > 0,
         allFinished: effectiveUpcoming.length === 0 && roundMatches.length > 0,
-        earliestPendingTime:
-          effectiveUpcoming.length > 0
-            ? new Date(effectiveUpcoming[0].matchDate).getTime()
-            : Number.POSITIVE_INFINITY,
+        earliestPendingTime: datedUpcoming
+          ? new Date(datedUpcoming.matchDate).getTime()
+          : Number.POSITIVE_INFINITY,
       });
     }
 
@@ -435,7 +449,9 @@ export default function CalendarioPage() {
     if (roundsData.length === 0) return null;
     if (nowMs !== null) {
       const upcomingRounds = roundsData.filter((r) => {
-        const firstMatchTime = r.matches[0] ? new Date(r.matches[0].matchDate).getTime() : 0;
+        const dated = r.matches.find((m) => !m.dateUnconfirmed && Boolean(m.matchDate));
+        if (!dated) return false;
+        const firstMatchTime = new Date(dated.matchDate).getTime();
         return r.hasPending && firstMatchTime >= nowMs - 48 * 3600 * 1000;
       });
 
@@ -525,7 +541,7 @@ export default function CalendarioPage() {
   // Descargar calendario completo válido RFC 5545 en un único VCALENDAR
   const handleDownloadFullCalendarIcs = () => {
     const icsEvents = filteredMatches
-      .filter((m) => !isRestMatch(m))
+      .filter((m) => !isRestMatch(m) && !m.dateUnconfirmed && Boolean(m.matchDate))
       .map((m) => ({
         title: `${m.homeTeamName} vs ${m.awayTeamName}`,
         venue: m.venueName,
@@ -595,10 +611,13 @@ export default function CalendarioPage() {
     doc.setFontSize(8);
 
     filteredMatches.forEach((m) => {
-      const fecha = `${formatMadridDate(m.matchDate, {
-        day: '2-digit',
-        month: '2-digit',
-      })} ${formatMadridTime(m.matchDate)}h`;
+      const hasDate = !m.dateUnconfirmed && Boolean(m.matchDate);
+      const fecha = hasDate
+        ? `${formatMadridDate(m.matchDate, {
+            day: '2-digit',
+            month: '2-digit',
+          })}${!m.timeUnconfirmed ? ` ${formatMadridTime(m.matchDate)}h` : ''}`
+        : 'Sin fecha';
       const versus = `${m.homeTeamName} vs ${m.awayTeamName}`;
       const sedeRaw = m.isClubHome ? 'Sergio Scariolo (LOCAL)' : m.venueName || 'Por determinar';
 
@@ -1000,15 +1019,18 @@ export default function CalendarioPage() {
               }
 
               const isFinished = match.status === 'FINISHED';
+              const hasConfirmedDate = !match.dateUnconfirmed && Boolean(match.matchDate);
               const scoreResult =
                 isFinished && match.setScores && match.setScores.length > 0
                   ? calculateMatchScore(match.setScores)
                   : null;
-              const googleCalUrl = generateGoogleCalendarUrl(
-                `Voleibol: ${match.homeTeamName} vs ${match.awayTeamName}`,
-                match.venueName,
-                match.matchDate
-              );
+              const googleCalUrl = hasConfirmedDate
+                ? generateGoogleCalendarUrl(
+                    `Voleibol: ${match.homeTeamName} vs ${match.awayTeamName}`,
+                    match.venueName,
+                    match.matchDate
+                  )
+                : '';
               const rawMapsUrl =
                 match.googleMapsUrl ||
                 (match.isClubHome
@@ -1041,8 +1063,8 @@ export default function CalendarioPage() {
                         </div>
 
                         <div className="flex flex-col">
-                          <span className="text-xs uppercase font-bold text-white">
-                            {formatMadridDate(match.matchDate)}
+                          <span className={`text-xs uppercase font-bold ${hasConfirmedDate ? 'text-white' : 'text-amber-300'}`}>
+                            {hasConfirmedDate ? formatMadridDate(match.matchDate) : 'Fecha por confirmar'}
                           </span>
                           {match.status === 'POSTPONED' ? (
                             <span className="font-display-xl text-base sm:text-lg text-amber-400 leading-none mt-0.5">
@@ -1056,6 +1078,10 @@ export default function CalendarioPage() {
                             <span className="inline-flex items-center gap-1.5 font-display-xl text-base sm:text-lg text-red-400 leading-none mt-0.5">
                               <span className="w-2 h-2 rounded-full bg-red-500 animate-ping shrink-0" />
                               <span>EN JUEGO</span>
+                            </span>
+                          ) : !hasConfirmedDate || match.timeUnconfirmed ? (
+                            <span className="text-xs font-mono uppercase text-tertiary mt-0.5">
+                              Hora por confirmar
                             </span>
                           ) : (
                             <span className="font-display-xl text-xl text-primary leading-none mt-0.5">
@@ -1109,26 +1135,30 @@ export default function CalendarioPage() {
                           )}
                         </span>
 
-                        <a
-                          href={googleCalUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="w-10 h-10 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
-                          title="Guardar en Google Calendar"
-                          aria-label="Google Calendar"
-                        >
-                          <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
-                        </a>
+                        {hasConfirmedDate && (
+                          <>
+                            <a
+                              href={googleCalUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="w-10 h-10 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
+                              title="Guardar en Google Calendar"
+                              aria-label="Google Calendar"
+                            >
+                              <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
+                            </a>
 
-                        <button
-                          type="button"
-                          onClick={() => handleDownloadIcs(match)}
-                          className="w-10 h-10 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
-                          title="Añadir a la agenda del móvil (.ics)"
-                          aria-label="Añadir al móvil"
-                        >
-                          <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-                        </button>
+                            <button
+                              type="button"
+                              onClick={() => handleDownloadIcs(match)}
+                              className="w-10 h-10 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
+                              title="Añadir a la agenda del móvil (.ics)"
+                              aria-label="Añadir al móvil"
+                            >
+                              <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+                            </button>
+                          </>
+                        )}
                       </div>
                     </div>
 
@@ -1320,26 +1350,30 @@ export default function CalendarioPage() {
                         )}
                       </span>
 
-                      <a
-                        href={googleCalUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="w-9 h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
-                        title="Abrir y guardar este partido en Google Calendar"
-                        aria-label="Google Calendar"
-                      >
-                        <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
-                      </a>
+                      {hasConfirmedDate && (
+                        <>
+                          <a
+                            href={googleCalUrl}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="w-9 h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container"
+                            title="Abrir y guardar este partido en Google Calendar"
+                            aria-label="Google Calendar"
+                          >
+                            <Calendar className="w-4 h-4 text-primary" aria-hidden="true" />
+                          </a>
 
-                      <button
-                        type="button"
-                        onClick={() => handleDownloadIcs(match)}
-                        className="w-9 h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
-                        title="Añadir cita a la agenda de tu móvil (Apple Calendar, Android, etc.)"
-                        aria-label="Añadir a mi móvil"
-                      >
-                        <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
-                      </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDownloadIcs(match)}
+                            className="w-9 h-9 bg-surface-container-highest hover:bg-surface-bright text-white flex items-center justify-center transition-all border border-white/10 hover:border-primary-container cursor-pointer"
+                            title="Añadir cita a la agenda de tu móvil (Apple Calendar, Android, etc.)"
+                            aria-label="Añadir a mi móvil"
+                          >
+                            <Smartphone className="w-4 h-4 text-primary" aria-hidden="true" />
+                          </button>
+                        </>
+                      )}
                     </div>
                   </div>
                 </div>

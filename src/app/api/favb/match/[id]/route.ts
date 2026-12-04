@@ -8,9 +8,11 @@ import type { MatchRosterPerson } from '@/lib/types';
 export const dynamic = 'force-dynamic';
 
 const MATCH_CACHE_TTL_MS = 15_000;
+const MATCH_FORCE_BYPASS_MS = 3_000;
 const matchCache = new Map<
   string,
   {
+    fetchedAt: number;
     expiresAt: number;
     match: Record<string, unknown>;
     source: string;
@@ -68,6 +70,11 @@ export async function GET(
 
   const { searchParams } = new URL(request.url);
   const simulate = process.env.NODE_ENV !== 'production' && searchParams.get('simulate') === 'true';
+  const requestedForce = searchParams.get('force') === 'true';
+  const responseHeaders: Record<string, string> = {
+    'X-Content-Type-Options': 'nosniff',
+    ...(requestedForce ? { 'Cache-Control': 'no-store, no-cache, must-revalidate' } : {}),
+  };
 
   try {
     const clientIp = getClientIp(request);
@@ -90,7 +97,9 @@ export async function GET(
 
     if (!simulate) {
       const cached = matchCache.get(matchId);
-      if (cached && cached.expiresAt > Date.now()) {
+      const now = Date.now();
+      const cacheFresh = cached && (requestedForce ? now - cached.fetchedAt < MATCH_FORCE_BYPASS_MS : cached.expiresAt > now);
+      if (cacheFresh && cached) {
         return NextResponse.json(
           {
             success: true,
@@ -100,9 +109,7 @@ export async function GET(
             cached: true,
           },
           {
-            headers: {
-              'X-Content-Type-Options': 'nosniff',
-            },
+            headers: responseHeaders,
           }
         );
       }
@@ -115,9 +122,7 @@ export async function GET(
           { success: false, error: afadeResult.error || 'Partido no encontrado en ligaafade.es' },
           {
             status: 404,
-            headers: {
-              'X-Content-Type-Options': 'nosniff',
-            },
+            headers: responseHeaders,
           }
         );
       }
@@ -126,8 +131,10 @@ export async function GET(
       const source = 'Liga AFADE (ligaafade.es)';
       if (!simulate) {
         if (matchCache.size > 300) matchCache.clear();
+        const now = Date.now();
         matchCache.set(matchId, {
-          expiresAt: Date.now() + MATCH_CACHE_TTL_MS,
+          fetchedAt: now,
+          expiresAt: now + MATCH_CACHE_TTL_MS,
           match: sanitizedMatch as unknown as Record<string, unknown>,
           source,
           timestamp,
@@ -141,9 +148,7 @@ export async function GET(
           source,
         },
         {
-          headers: {
-            'X-Content-Type-Options': 'nosniff',
-          },
+          headers: responseHeaders,
         }
       );
     }
@@ -155,9 +160,7 @@ export async function GET(
         { success: false, error: result.error || 'Partido no encontrado' },
         {
           status: 404,
-          headers: {
-            'X-Content-Type-Options': 'nosniff',
-          },
+          headers: responseHeaders,
         }
       );
     }
@@ -167,8 +170,10 @@ export async function GET(
     const source = 'Federación Andaluza de Voleibol (favoley.net)';
     if (!simulate) {
       if (matchCache.size > 300) matchCache.clear();
+      const now = Date.now();
       matchCache.set(matchId, {
-        expiresAt: Date.now() + MATCH_CACHE_TTL_MS,
+        fetchedAt: now,
+        expiresAt: now + MATCH_CACHE_TTL_MS,
         match: sanitizedMatch as unknown as Record<string, unknown>,
         source,
         timestamp,
@@ -183,9 +188,7 @@ export async function GET(
         source,
       },
       {
-        headers: {
-          'X-Content-Type-Options': 'nosniff',
-        },
+        headers: responseHeaders,
       }
     );
   } catch (error) {
