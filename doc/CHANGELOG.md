@@ -4,6 +4,28 @@ Este registro documenta el estado consolidado del proyecto y los cambios recient
 
 ---
 
+## 2026-12-23 — Cierre 2026: Retirada Lotería, Dos Nuevas Noticias, Sync Oficial Completo y Ambientación Navideña con Trineo
+
+* **Sincronización Oficial FAVB y AFADE al 23/12/2026 (`src/lib/favb-data.ts`, `src/lib/afade-data.ts`)**:
+  * Consultadas las `244/244` actas/fichas oficiales en `favoley.net` (`OK=243, FAIL=1` en el re-chequeo de guarda), actualizando **`151` partidos finalizados FAVB** (`107 -> 151`, incluyendo `favb-11762` y `favb-11763` cerrados por la nueva guarda temporal de `6h`), `80` `dateUnconfirmed`, `0` partidos de Alevines en `2026-12-05`, `FAVB_PLAYERS` `202 -> 219` (`+17` deportistas nuevos y `153` con convocatorias/doblajes actualizados), `FAVB_STAFF` `40 -> 44` (`+4` técnicos) y `191` filas de `FAVB_STANDINGS`.
+  * En `afade-data.ts`, actualizados los `17` partidos (`finished 11 -> 15`) y `18` filas de clasificación (`AFADE_STANDINGS`). Total real al cierre de 2026: **`166` partidos finalizados**, **`48` victorias**, **`14` tie-breaks a cinco sets**, **`0` partidos en juego (`LIVE`) antiguos**.
+* **Guarda temporal de 6 horas para partidos `SCHEDULED + parciales` (`src/lib/favb-scraper.ts`)**:
+  * Si `favoley.net` mantiene `estado: "proximo"` con parciales cargados pero ya han transcurrido `>= 6h` desde la hora programada, `fetchMatchDetailsJson()` los cierra como `FINISHED` (`Finalizado`) si hay ganador claro (`>= 2` sets y distinto marcador) o `POSTPONED` (`Pendiente de cierre`), evitando que partidos pasados (`favb-11762`, `favb-11763`) queden colgados como `LIVE` en la pestaña `Hoy`.
+* **Retirada de la Lotería de Navidad del Inicio (`src/components/HeroLiveBlock.tsx`, `src/app/page.tsx`)**:
+  * Eliminado el bloque promocional animado del décimo `15.586` de la cabecera del Hero tras finalizar el sorteo del 22 de diciembre, conservando la noticia `art-loteria-2026` únicamente como archivo histórico en `/noticias`.
+* **Nuevas Noticias de Cierre 2026 (`src/lib/public-content.ts`)**:
+  * `art-felices-fiestas-2026` (`/noticias/felices-fiestas-2026-cd-voleibol-san-pedro`): felicitación institucional de Navidad y Próspero 2027 a los 28 equipos, `219` deportistas y `44` técnicos con acta oficial FAVB más equipos AFADE, familias, patrocinadores y Tenencia de Alcaldía de San Pedro Alcántara / Ayuntamiento de Marbella, con portada `public/images/noticias/felices-fiestas-2026.jpg`.
+  * `art-resumen-inicio-temporada-2026` (`/noticias/balance-inicio-temporada-2026-2027-cierre-ano-cd-voleibol-san-pedro`): balance deportivo exacto al `23/12/2026` (**`166` partidos finalizados**, **`48` victorias**, **`14` tie-breaks** a cinco sets), con portada `public/images/noticias/resumen-inicio-temporada-2026.jpg`.
+* **Ambientación Navideña Enriquecida (`src/components/ChristmasAtmosphere.tsx`, `src/app/globals.css`, `src/app/layout.tsx`, `src/components/TopMarquee.tsx`, `src/components/Navbar.tsx`, `src/components/Footer.tsx`, `src/app/page.tsx`)**:
+  * Generados y recortados con chroma-key limpio 3 sprites PNG transparentes (`public/images/navidad/santa-sleigh.png`, `christmas-wreath.png`, `santa-hat.png`).
+  * Implementado **trineo de Papá Noel con 4 renos y balón de voleibol** viajando en trayectoria ondulada con estela dorada (`santaSleighFlight`, `sleighTrailSparkle`), **nieve realista multicapa en `<canvas>` HTML5** (3 planos de profundidad, cristales de 6 puntas y viento sinusoidal), **guirnalda frondosa de pino y acebo con 32 bombillas glow**, botón flotante `❄ Navidad ON/OFF` persistido en `localStorage` (`cdv_christmas_fx_v1`), gorro 3D sobre el logo del `Navbar`, corona 3D y nieve acumulada SVG con carámbanos en el Banner Navideño del Hero y en el footer público.
+  * Excluida automáticamente en `/admin`, `/club`, `/mi-club`, `/autorizaciones`, `/inscripcion` y `/acceso`; animaciones pausadas bajo `document.hidden` o desde los controles explícitos del usuario (`TopMarquee` ⏸/▶ y `Navidad ON/OFF`).
+* **Desbloqueo de animaciones con `prefers-reduced-motion` de Windows y rediseño de tarjetas del carrusel (`src/app/globals.css`, `src/components/TopMarquee.tsx`, `src/components/ChristmasAtmosphere.tsx`, `src/components/HeroMatchesCarousel.tsx`)**:
+  * Retirado el bloqueo automático de `@media (prefers-reduced-motion: reduce)` sobre marquesina, trineo, nieve en `<canvas>` y adornos navideños (dado que ya cuentan con controles explícitos de pausa/activación en la interfaz).
+  * Ancho adaptativo en `HeroMatchesCarousel` (`sm:w-[460px] lg:w-[520px]` para `1` tarjeta, `sm:w-[calc(50%-0.5rem)] lg:max-w-[580px]` para `2` tarjetas, `sm:w-[360px] lg:w-[390px]` para `3+`) y franja superior dedicada de **estado + fecha completa (día, mes, año) + hora** para partidos `FINISHED` y `LIVE`, separada de los encabezados `S1..S5 | SETS` para evitar truncamientos y agolpamiento.
+
+---
+
 ## 2026-12-04 — Corrección Integral de Actualizaciones FAVB/AFADE y Fechas Sin Confirmar
 
 * **Refresco Real sin Bloqueo de Caché (`src/lib/sync-access.ts`, `src/app/api/favb/**`, `src/app/api/afade/sync/route.ts`)**:

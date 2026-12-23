@@ -239,19 +239,141 @@ export default async function HomePage() {
         <div className="absolute -top-32 left-1/4 w-96 h-96 bg-primary-container/25 rounded-full blur-[140px] pointer-events-none animate-pulse-aura" />
 
         <div className="relative max-w-7xl mx-auto px-4 lg:px-8 pt-2 pb-2 sm:pt-3 sm:pb-4 flex flex-col justify-start w-full min-w-0">
-          {/* Cabecera Hero + Emblema Oficial "Yo Voley... ¿y tú?" + Promoción Lotería de Navidad */}
+          {/* Cabecera Hero + Emblema Oficial "Yo Voley... ¿y tú?" */}
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 sm:gap-6">
-            <div className="max-w-2xl lg:max-w-3xl">
-              <h1 className="font-display-xl text-[2.1rem] sm:text-5xl lg:text-6xl xl:text-7xl tracking-tight text-on-surface uppercase leading-[0.95]">
+            <div className="relative max-w-2xl lg:max-w-3xl overflow-hidden py-1">
+              {/* Nieve animada dedicada sobre el titular principal */}
+              <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+                {[
+                  { left: '4%', size: 12, duration: 4.8, delay: -0.6 },
+                  { left: '16%', size: 9, duration: 5.5, delay: -2.4 },
+                  { left: '29%', size: 14, duration: 4.4, delay: -1.3 },
+                  { left: '43%', size: 10, duration: 6.0, delay: -3.2 },
+                  { left: '56%', size: 13, duration: 4.9, delay: -0.9 },
+                  { left: '70%', size: 9, duration: 5.2, delay: -2.8 },
+                  { left: '84%', size: 12, duration: 4.6, delay: -1.7 },
+                  { left: '94%', size: 10, duration: 5.8, delay: -3.8 },
+                ].map((f, i) => (
+                  <span
+                    key={i}
+                    className="animate-christmas-hero-snow absolute -top-3 text-white/85 leading-none"
+                    style={{
+                      left: f.left,
+                      fontSize: `${f.size}px`,
+                      animationDuration: `${f.duration}s`,
+                      animationDelay: `${f.delay}s`,
+                      textShadow: '0 0 8px rgba(255,255,255,0.75)',
+                    }}
+                  >
+                    ❄
+                  </span>
+                ))}
+              </div>
+
+              <div className="relative z-10 inline-flex items-center gap-2 px-3 py-1 mb-3 bg-gradient-to-r from-[#8f021c]/90 via-primary-container/90 to-[#8f021c]/90 border border-amber-300/60 shadow-[0_0_16px_rgba(251,191,36,0.22)]">
+                <span aria-hidden="true" className="text-amber-200 text-xs animate-christmas-sparkle">
+                  ❄
+                </span>
+                <span className="font-label-sm text-[11px] font-bold uppercase tracking-widest text-white">
+                  Felices Fiestas · Cierre 2026
+                </span>
+                <span aria-hidden="true" className="text-amber-200 text-xs animate-christmas-sparkle" style={{ animationDelay: '-1.2s' }}>
+                  ✦
+                </span>
+              </div>
+
+              <h1 className="relative z-10 font-display-xl text-[2.1rem] sm:text-5xl lg:text-6xl xl:text-7xl tracking-tight text-on-surface uppercase leading-[0.95]">
                 PASIÓN, CANTERA <br />
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-container via-red-500 to-secondary-fixed-dim">
+                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary-container via-red-400 to-amber-300">
                   Y ORGULLO SAMPEDREÑO.
                 </span>
               </h1>
             </div>
 
-            {/* Bloque interactivo: Slogan + YouTube Live (si activo) + Lotería Saltando */}
+            {/* Bloque interactivo: Slogan + YouTube Live (si activo) */}
             <HeroLiveBlock />
+          </div>
+
+          {/* Banner Navideño enriquecido con nieve acumulada SVG, corona 3D y enlaces a las crónicas de cierre 2026 */}
+          <div className="relative mt-6 overflow-visible">
+            {/* Capa superior de nieve acumulada y carámbanos cristalinos */}
+            <div aria-hidden="true" className="absolute -top-2.5 left-0 right-0 h-5 pointer-events-none select-none z-20 overflow-hidden">
+              <svg viewBox="0 0 1200 24" preserveAspectRatio="none" className="w-full h-full block drop-shadow-[0_2px_4px_rgba(255,255,255,0.28)]">
+                <path
+                  d="M0 10 Q 55 2, 110 10 T 220 10 T 330 9 T 440 11 T 550 8 T 660 11 T 770 9 T 880 11 T 990 8 T 1100 10 T 1200 9 L 1200 0 L 0 0 Z"
+                  fill="#f8fafc"
+                  fillOpacity="0.92"
+                />
+                <path
+                  d="M80 9 L84 22 L88 9 Z M215 10 L218 20 L221 10 Z M430 10 L434 23 L438 10 Z M665 10 L668 19 L671 10 Z M895 10 L899 22 L903 10 Z M1090 9 L1093 19 L1096 9 Z"
+                  fill="#e0f2fe"
+                  fillOpacity="0.8"
+                />
+              </svg>
+            </div>
+
+            <div className="relative overflow-hidden bg-gradient-to-r from-[#1f1215] via-[#2f1217] to-[#1a1812] border border-amber-300/45 px-4 py-4 sm:px-6 sm:py-5 shadow-[0_12px_36px_rgba(0,0,0,0.55),0_0_24px_rgba(251,191,36,0.12)]">
+              <div aria-hidden="true" className="absolute inset-0 pointer-events-none select-none overflow-hidden">
+                {[
+                  { left: '6%', size: 12, duration: 4.5, delay: -0.4 },
+                  { left: '19%', size: 9, duration: 5.2, delay: -2.1 },
+                  { left: '36%', size: 11, duration: 4.8, delay: -1.5 },
+                  { left: '54%', size: 9, duration: 5.6, delay: -3.0 },
+                  { left: '72%', size: 12, duration: 4.3, delay: -1.1 },
+                  { left: '89%', size: 10, duration: 5.0, delay: -2.6 },
+                ].map((f, i) => (
+                  <span
+                    key={i}
+                    className="animate-christmas-hero-snow absolute -top-2 text-amber-100/70 leading-none"
+                    style={{
+                      left: f.left,
+                      fontSize: `${f.size}px`,
+                      animationDuration: `${f.duration}s`,
+                      animationDelay: `${f.delay}s`,
+                    }}
+                  >
+                    ❄
+                  </span>
+                ))}
+              </div>
+              <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+                <div className="flex items-center gap-3.5 min-w-0">
+                  <img
+                    src="/images/navidad/christmas-wreath.png"
+                    alt=""
+                    aria-hidden="true"
+                    width={64}
+                    height={64}
+                    className="animate-holly-pulse w-12 h-12 sm:w-16 sm:h-16 shrink-0 object-contain"
+                  />
+                  <div className="min-w-0">
+                    <p className="font-headline text-sm sm:text-base uppercase tracking-wider text-amber-200 font-bold flex items-center gap-2">
+                      <span aria-hidden="true" className="animate-christmas-sparkle">✦</span>
+                      <span>¡Felices Fiestas y Próspero 2027!</span>
+                    </p>
+                    <p className="text-xs sm:text-sm text-on-surface-variant mt-0.5">
+                      Finaliza el voleibol oficial de 2026 tras 166 partidos y 48 victorias. ¡Gracias por vibrar con nuestros 28 equipos!
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  <Link
+                    href="/noticias/felices-fiestas-2026-cd-voleibol-san-pedro"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-primary-container hover:bg-[#b80022] text-white font-label-md text-[11px] font-bold uppercase tracking-wider border border-amber-200/50 transition-colors"
+                  >
+                    <span>Felicitación</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                  <Link
+                    href="/noticias/balance-inicio-temporada-2026-2027-cierre-ano-cd-voleibol-san-pedro"
+                    className="inline-flex items-center gap-1.5 px-3.5 py-2 bg-white/10 hover:bg-white/20 text-amber-100 font-label-md text-[11px] font-bold uppercase tracking-wider border border-white/25 transition-colors"
+                  >
+                    <span>Resumen 2026</span>
+                    <ArrowRight className="w-3.5 h-3.5" aria-hidden="true" />
+                  </Link>
+                </div>
+              </div>
+            </div>
           </div>
 
           {/* Carrusel Interactivo: Finalizados | Hoy (predeterminado) | Próximos */}
@@ -267,8 +389,9 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-8 sm:mb-10">
             <div>
-              <span className="font-label-sm text-xs uppercase tracking-widest text-primary block font-bold">
-                Centro de Competición
+              <span className="font-label-sm text-xs uppercase tracking-widest text-primary block font-bold flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-amber-300 animate-christmas-sparkle">❄</span>
+                <span>Centro de Competición</span>
               </span>
               <h2 className="font-headline-lg text-3xl sm:text-4xl uppercase tracking-wide text-on-surface mt-1">
                 <span>Enfrentamientos y </span>
@@ -655,8 +778,9 @@ export default async function HomePage() {
         <div className="max-w-7xl mx-auto px-4 lg:px-8">
           <div className="flex flex-col md:flex-row md:items-end justify-between gap-4 mb-10">
             <div>
-              <span className="font-label-sm text-xs uppercase tracking-widest text-primary block font-bold">
-                Actualidad Sampedreña
+              <span className="font-label-sm text-xs uppercase tracking-widest text-primary block font-bold flex items-center gap-1.5">
+                <span aria-hidden="true" className="text-amber-300 animate-christmas-sparkle">✦</span>
+                <span>Actualidad Sampedreña</span>
               </span>
               <h2 className="font-headline-lg text-3xl sm:text-4xl uppercase tracking-wide text-on-surface mt-1">
                 <span>Crónicas y </span>

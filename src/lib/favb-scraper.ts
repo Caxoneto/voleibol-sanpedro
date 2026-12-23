@@ -725,34 +725,6 @@ export async function fetchMatchDetailsJson(favbId: string): Promise<FavbJsonMat
       statusText = 'En juego';
     }
 
-    const parcialesRaw = Array.isArray(json.datos.parciales) ? json.datos.parciales : [];
-    const setScores = parcialesRaw.map(
-      (s: { puntos_local?: number | string; puntos_visitante?: number | string }) => ({
-        home: Number(s.puntos_local) || 0,
-        away: Number(s.puntos_visitante) || 0,
-      })
-    );
-
-    if (status === 'SCHEDULED' && setScores.length > 0) {
-      status = 'LIVE';
-      statusText = 'En juego';
-    }
-
-    let homeScore: number | undefined;
-    let awayScore: number | undefined;
-    if (status !== 'SCHEDULED' && status !== 'POSTPONED' && status !== 'CANCELLED') {
-      if (p.sets_local !== null && p.sets_local !== undefined) {
-        homeScore = Number(p.sets_local);
-      } else if (setScores.length > 0) {
-        homeScore = setScores.filter((s: { home: number; away: number }) => s.home > s.away).length;
-      }
-      if (p.sets_visitante !== null && p.sets_visitante !== undefined) {
-        awayScore = Number(p.sets_visitante);
-      } else if (setScores.length > 0) {
-        awayScore = setScores.filter((s: { home: number; away: number }) => s.away > s.home).length;
-      }
-    }
-
     const homeTeam = p.local?.nombre ? String(p.local.nombre).trim() : undefined;
     const awayTeam = p.visitante?.nombre ? String(p.visitante.nombre).trim() : undefined;
     const isClubHome = homeTeam ? homeTeam.toUpperCase().includes('SAN PEDRO') : undefined;
@@ -773,9 +745,64 @@ export async function fetchMatchDetailsJson(favbId: string): Promise<FavbJsonMat
       matchDateIso = madridDateTimeToUtcIso(String(p.fecha), hora);
     } else {
       matchDateIso = '';
-      if (status === 'SCHEDULED') {
-        statusText = 'Sin fecha';
+    }
+
+    const parcialesRaw = Array.isArray(json.datos.parciales) ? json.datos.parciales : [];
+    const setScores = parcialesRaw.map(
+      (s: { puntos_local?: number | string; puntos_visitante?: number | string }) => ({
+        home: Number(s.puntos_local) || 0,
+        away: Number(s.puntos_visitante) || 0,
+      })
+    );
+
+    let rawHomeScore: number | undefined;
+    let rawAwayScore: number | undefined;
+    if (p.sets_local !== null && p.sets_local !== undefined) {
+      rawHomeScore = Number(p.sets_local);
+    } else if (setScores.length > 0) {
+      rawHomeScore = setScores.filter((s: { home: number; away: number }) => s.home > s.away).length;
+    }
+    if (p.sets_visitante !== null && p.sets_visitante !== undefined) {
+      rawAwayScore = Number(p.sets_visitante);
+    } else if (setScores.length > 0) {
+      rawAwayScore = setScores.filter((s: { home: number; away: number }) => s.away > s.home).length;
+    }
+
+    // Guarda temporal: si favoley.net devuelve estado 'proximo' con parciales cargados:
+    // - Si han pasado >= 6h desde el inicio y hay ganador claro (>= 2 sets), cerrarlo como FINISHED.
+    // - Si han pasado >= 6h sin ganador claro, marcarlo como POSTPONED ('Pendiente de cierre').
+    // - Si aún es reciente (< 6h), considerarlo LIVE ('En juego').
+    if (status === 'SCHEDULED' && setScores.length > 0) {
+      const scheduledMs = hasValidDate && matchDateIso ? new Date(matchDateIso).getTime() : 0;
+      const elapsedMoreThan6h = scheduledMs > 0 && Date.now() - scheduledMs >= 6 * 60 * 60 * 1000;
+      if (elapsedMoreThan6h) {
+        if (
+          rawHomeScore !== undefined &&
+          rawAwayScore !== undefined &&
+          rawHomeScore !== rawAwayScore &&
+          Math.max(rawHomeScore, rawAwayScore) >= 2
+        ) {
+          status = 'FINISHED';
+          statusText = 'Finalizado';
+        } else {
+          status = 'POSTPONED';
+          statusText = 'Pendiente de cierre';
+        }
+      } else {
+        status = 'LIVE';
+        statusText = 'En juego';
       }
+    }
+
+    let homeScore: number | undefined;
+    let awayScore: number | undefined;
+    if (status !== 'SCHEDULED' && status !== 'POSTPONED' && status !== 'CANCELLED') {
+      homeScore = rawHomeScore;
+      awayScore = rawAwayScore;
+    }
+
+    if (!hasValidDate && status === 'SCHEDULED') {
+      statusText = 'Sin fecha';
     }
 
     // Regla de 12 horas: solo si hay fecha confirmada en favoley, pasaron >=12h sin cambio de estado y no hay parciales

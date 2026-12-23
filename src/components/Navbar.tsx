@@ -92,12 +92,23 @@ export default function Navbar() {
       <div className="h-20 max-w-[1440px] mx-auto px-4 lg:px-6 xl:px-8 flex items-center justify-between gap-2 xl:gap-4">
         {/* Brand Logo */}
         <Link href="/" className="group flex items-center gap-2.5 sm:gap-3 min-w-0 shrink-0">
-          <div className="relative w-10 h-10 overflow-hidden rounded-none border border-white/15 group-hover:border-primary-container transition-colors shrink-0">
-            <Image
-              src="/images/logo.jpg"
-              alt="C.D. Voleibol San Pedro Logo"
-              fill
-              className="object-cover transition-transform duration-300 group-hover:scale-105"
+          <div className="relative shrink-0">
+            <div className="relative w-10 h-10 overflow-hidden rounded-none border border-white/15 group-hover:border-primary-container transition-colors">
+              <Image
+                src="/images/logo.jpg"
+                alt="C.D. Voleibol San Pedro Logo"
+                fill
+                className="object-cover transition-transform duration-300 group-hover:scale-105"
+              />
+            </div>
+            {/* Gorro de Navidad 3D decorativo */}
+            <img
+              src="/images/navidad/santa-hat.png"
+              alt=""
+              aria-hidden="true"
+              width={36}
+              height={27}
+              className="w-8 h-auto absolute -top-3.5 -left-2.5 -rotate-12 pointer-events-none select-none drop-shadow-[0_3px_6px_rgba(0,0,0,0.75)]"
             />
           </div>
           <div className="flex flex-col min-w-0">

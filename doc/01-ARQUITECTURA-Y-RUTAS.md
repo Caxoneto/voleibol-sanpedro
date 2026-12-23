@@ -17,7 +17,7 @@ src/
 ### Públicas
 | Ruta | Archivo | Función |
 | :--- | :--- | :--- |
-| `/` | `src/app/page.tsx` | Portada oficial: Hero con partidos en directo/próximos, carrusel con fusión completa en vivo (`LIVE`-first), filtro rápido por categoría/equipo (`HeroMatchesCarousel`), resumen de competición y patrocinadores. |
+| `/` | `src/app/page.tsx` | Portada oficial: Hero con partidos en directo/próximos, carrusel con fusión completa en vivo (`LIVE`-first), filtro rápido por categoría/equipo (`HeroMatchesCarousel`), banner navideño de cierre 2026 con enlaces a las crónicas de fin de año, resumen de competición y patrocinadores. |
 | `/partidos` | `src/app/partidos/page.tsx` | Resultados y próximos partidos FAVB/AFADE con refresco forzado `?force=true`, manejo explícito `dateUnconfirmed` (*Fecha por confirmar*) y modal de acta. |
 | `/calendario` | `src/app/calendario/page.tsx` | Calendario de jornada/temporada con badge `LIVE`, actualización `?force=true`, manejo de partidos `Sin fecha`, descarga `.ics`/PDF y acceso a actas. |
 | `/clasificacion` | `src/app/clasificacion/page.tsx` | Clasificaciones oficiales FAVB y AFADE por categoría con refresco forzado `?force=true` y reglas de clasificación. |
@@ -106,7 +106,7 @@ src/
   * `CookieConsent.tsx`: Aviso técnico informativo (`localStorage` clave `cdv_cookie_consent_v2`, conforme Art. 22.2 LSSI-CE, sin switches inoperativos).
   * `StreamingModal.tsx` & `MatchActaModal.tsx`: Modales con `max-h-[90dvh]` y scroll interno seguro en móvil.
   * `Navbar.tsx` & `Footer.tsx`: Cabecera con enlace `/acceso` sustituyendo a FeelSports y pie legal compacto en `/club` y `/mi-club`.
-  * `HeroLiveBlock.tsx`, `HeroMatchesCarousel.tsx`, `SponsorBanner.tsx`, `TopMarquee.tsx`.
+  * `HeroLiveBlock.tsx`, `HeroMatchesCarousel.tsx`, `ChristmasAtmosphere.tsx`, `SponsorBanner.tsx`, `TopMarquee.tsx`.
   * `src/components/intranet/`: Componentes de la Intranet (`ClubShell.tsx`, `IntranetModal.tsx` para unificación de ventanas modales con `Escape` y bottom-sheet móvil).
 * **Librerías (`src/lib/`)**:
   * `consent-store.ts`: Núcleo de persistencia, validación, HMAC `v1`/`v2`/`v3`, tokenización, revocación y crypto-shredding.

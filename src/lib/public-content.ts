@@ -15,6 +15,89 @@ export { CLUB_INFO };
  */
 export const INITIAL_ARTICLES: Article[] = [
   {
+    id: 'art-felices-fiestas-2026',
+    title: '¡Felices Fiestas y Próspero 2027 de parte del C.D. Voleibol San Pedro!',
+    slug: 'felices-fiestas-2026-cd-voleibol-san-pedro',
+    excerpt: 'Cerramos un gran cierre de 2026 agradeciendo la entrega de nuestros 28 equipos, familias, cuerpos técnicos, patrocinadores e instituciones. Os deseamos una Feliz Navidad y un 2027 lleno de salud, unión y voleibol en el Pabellón Sergio Scariolo.',
+    contentMarkdown: `Con la llegada del parón navideño y el cierre de la competición oficial en este año **2026**, desde la Junta Directiva y toda la familia del **C.D. Voleibol San Pedro** queremos enviaros nuestro más sincero agradecimiento y nuestros mejores deseos para estas fiestas.
+
+Han sido meses intensos de entrenamientos, viajes, tie-breaks inolvidables y gradas llenas de ilusión en el **Pabellón Polideportivo Sergio Scariolo**. Más allá de cada punto y cada set, nuestro mayor orgullo sigue siendo el compañerismo, el respeto y la pasión con la que cada deportista defiende nuestros colores rojinegros.
+
+## Gracias a quienes hacéis grande este club
+
+- **A nuestras jugadoras y jugadores** de los **28 equipos oficiales** (**219 deportistas** con acta oficial en ligas **FAVB** más los conjuntos de **AFADE Málaga**), por vuestro esfuerzo diario y actitud ejemplar en cada pista.
+- **A nuestros cuerpos técnicos y delegados** (**44 técnicos** registrados en actas FAVB junto al equipo de AFADE), por su dedicación constante, formación en valores y apoyo dentro y fuera del terreno de juego.
+- **A las familias y a la afición sampedreña**, por animar sin descanso cada fin de semana y llenar de energía cada partido en casa y a domicilio.
+- **A nuestros patrocinadores y colaboradores** (**INCH**, **Heladería Biscottino**, **Pimentel Artes Gráficas**, **Grupo Gaucho**, **Morales Obra Civil**, **The Unit Fit**) y a la **Tenencia de Alcaldía de San Pedro Alcántara · Ayuntamiento de Marbella**, por respaldar el deporte base de nuestra ciudad.
+
+## Nos vemos en enero de 2027
+
+Ahora toca descansar, disfrutar junto a los nuestros y recargar energías para volver con más fuerza que nunca en **enero de 2027**, listos para afrontar la segunda parte de la temporada 2026/2027.
+
+¡Feliz Navidad, Felices Fiestas y un Próspero Año Nuevo 2027!
+
+**Yo Voley... ¿y tú? ♡**`,
+    categoryId: 'cat-club',
+    categoryName: 'Club e Institucional',
+    coverImageUrl: '/images/noticias/felices-fiestas-2026.jpg',
+    publishedAt: '2026-12-23T09:00:00.000Z',
+    isFeatured: true,
+    readingTimeMinutes: 2,
+  },
+  {
+    id: 'art-resumen-inicio-temporada-2026',
+    title: 'Balance del Inicio de Temporada 26/27: 166 Partidos, 48 Victorias y Orgullo de Cantera para Cerrar 2026',
+    slug: 'balance-inicio-temporada-2026-2027-cierre-ano-cd-voleibol-san-pedro',
+    excerpt: 'Repaso oficial del arranque de curso antes del parón navideño: nuestros 28 equipos federados y municipales cierran 2026 con 166 encuentros finalizados, 48 triunfos y 14 batallas a cinco sets, liderados por el empuje de la cantera y los equipos senior.',
+    contentMarkdown: `El voleibol oficial baja el telón en este **2026** y nos deja un arranque de temporada **2026/2027** repleto de competición, aprendizaje y grandes momentos para el **C.D. Voleibol San Pedro**. Con nuestros **28 equipos oficiales** en marcha (**25 en competiciones FAVB** y **3 en Liga AFADE Málaga**), el club alcanza el parón navideño con un balance global sobresaliente de actividad deportiva:
+
+- **166 partidos oficiales finalizados** hasta el cierre de diciembre de 2026 (**151 FAVB + 15 AFADE**).
+- **48 victorias oficiales** repartidas por la mayoría de categorías del club.
+- **14 encuentros decididos en el quinto set (tie-break)**, reflejo de la entrega competitiva de nuestros equipos hasta el último balón.
+- **219 deportistas y 44 técnicos** registrados en actas oficiales FAVB defendiendo el escudo rojinegro cada fin de semana.
+
+## Categorías Senior: carácter y competitividad
+
+- **Senior Masculino (2ª División Andaluza · G4B):** Arranca el parón con **3 victorias y 3 derrotas (8 puntos en 6 partidos)**, dejando para el recuerdo su histórica remontada por **3-2** en el debut en el Pabellón Sergio Scariolo frente al CD Voleyplaya Linense 2x2.
+- **Senior Femenino (1ª División Andaluza):** Compitiendo en un exigente Grupo B frente a rivales de toda Andalucía, suma **2 victorias y 8 puntos en 10 jornadas**, peleando cada set en casa y a domicilio.
+
+## Juveniles y Cadetes: crecimiento constante en pista
+
+- **Juvenil Femenino Rojo (Oro · G1):** **4 victorias y 11 puntos en 10 jornadas** en la máxima categoría provincial.
+- **Juvenil Femenino Negro (Plata · G1):** Balance equilibrado de **3 victorias en 6 partidos (8 puntos)**.
+- **Cadete Femenino Negro (Plata · G3):** **2 victorias y 7 puntos en 6 encuentros**, mostrando gran temple en los finales ajustados.
+- **Cadete Masculino (G2):** **2 victorias y 6 puntos en 5 partidos** en una primera vuelta muy sólida.
+- **Cadete Femenino Rojo (Oro)** (**1 victoria, 4 puntos en 7 jornadas**) y **Juvenil Masculino** continúan acumulando experiencia competitiva ante los bloques más fuertes de la provincia.
+
+## Infantil, Alevín y Benjamín: la fuerza de la cantera sampedreña
+
+La base del club ha sido uno de los grandes motores de este primer tramo de temporada:
+
+- **Alevín Masculino Rojo (G1):** Líder en triunfos del club en este cierre de año con **5 victorias en 6 partidos (11 puntos)**.
+- **Alevín Femenino Negro (Oro):** **3 victorias en 5 encuentros (8 puntos)** compitiendo al máximo nivel.
+- **Infantil Femenino Rojo (Oro · G1):** **3 victorias y 9 puntos en 8 jornadas**.
+- **Infantil Masculino (G1):** **2 victorias y 6 puntos en 9 partidos**.
+- **Infantil Femenino Blanco (Plata · G2):** **2 victorias y 6 puntos en 5 jornadas**.
+- **Benjamín Masculino:** **2 victorias en 4 encuentros (6 puntos)** y **Benjamín Femenino Rojo** (**2 triunfos y 7 puntos en clasificación**).
+- **Alevín Masculino Negro (G1)** (**2V/6PJ, 8 pts**), **Alevín Femenino Rojo (Oro)** (**2V y 7 pts en clasificación**), **Alevín Femenino Azul (Plata)** (**1V y 6 pts en clasificación**), **Alevín Femenino Gris (Plata)** (**1V/4PJ, 5 pts**) e **Infantil Femenino Negro (Plata)** (**1V/7PJ, 3 pts**) completan el empuje semanal de la cantera.
+
+## Liga AFADE Málaga
+
+En la competición municipal de **Liga AFADE Málaga**, nuestros equipos continúan firmando un papel muy destacado: **Juvenil Femenino AFADE (GB)** suma **3 victorias en 5 partidos (8 puntos)**, **Infantil Femenino AFADE (GB)** **2 victorias en 4 partidos (7 puntos)** y **Senior Femenino AFADE (GB)** **1 triunfo en 6 jornadas (4 puntos)**.
+
+## Regreso en enero de 2027
+
+Con las baterías cargadas tras el descanso navideño, la competición oficial regresará en **enero de 2027**. Toda la actualidad, los calendarios actualizados y los marcadores en directo podrán seguirse jornada a jornada desde nuestra web oficial.
+
+¡Gracias a todas las familias, jugadoras, jugadores, entrenadores y patrocinadores por un cierre de **2026** inolvidable!`,
+    categoryId: 'cat-competicion',
+    categoryName: 'Competición y Resultados',
+    coverImageUrl: '/images/noticias/resumen-inicio-temporada-2026.jpg',
+    publishedAt: '2026-12-22T19:00:00.000Z',
+    isFeatured: true,
+    readingTimeMinutes: 5,
+  },
+  {
     id: 'art-debut-epico-senior-masculino-jornada-noviembre-26-27',
     title: 'Debut Épico con Remontada del Senior Masculino (3-2) y Grandes Triunfos de Cantera en un Fin de Semana Vibrante',
     slug: 'debut-epico-remontada-senior-masculino-resultados-jornada-26-27',

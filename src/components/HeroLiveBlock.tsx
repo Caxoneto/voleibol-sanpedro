@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import Image from 'next/image';
 import { useStreaming, isValidYouTubeUrl } from '@/lib/use-streaming';
 
 export default function HeroLiveBlock() {
@@ -10,15 +8,15 @@ export default function HeroLiveBlock() {
 
   return (
     <div
-      className={`flex flex-row items-center justify-between sm:justify-end ${
-        isLive ? 'gap-1.5 sm:gap-4 lg:gap-6' : 'gap-2.5 sm:gap-5 lg:gap-6'
-      } self-start md:self-center shrink-0 w-full md:w-auto transition-all`}
+      className={`flex flex-row items-center justify-center md:justify-end ${
+        isLive ? 'gap-2.5 sm:gap-4 lg:gap-6' : 'gap-2.5 sm:gap-5 lg:gap-6'
+      } self-center shrink-0 w-full md:w-auto transition-all`}
     >
       {/* Emblema / Lema Oficial de la Temporada: "Yo Voley... ¿y tú?" (SVG inline sin fuente web externa) */}
       <div
         className={`shrink-0 select-none -rotate-6 transform transition-all duration-300 hover:-rotate-3 ${
           isLive
-            ? 'px-1 sm:px-3 py-0.5 max-w-[84px] sm:max-w-none'
+            ? 'px-1 sm:px-3 py-0.5 max-w-[140px] sm:max-w-none'
             : 'px-2 sm:px-3 py-1'
         }`}
       >
@@ -28,7 +26,7 @@ export default function HeroLiveBlock() {
           aria-label="Lema oficial: Yo Voley... ¿y tú?"
           className={`overflow-visible drop-shadow-[0_4px_12px_rgba(0,0,0,0.85)] transition-all ${
             isLive
-              ? 'w-20 sm:w-40 md:w-48 lg:w-56 h-auto'
+              ? 'w-28 sm:w-40 md:w-48 lg:w-56 h-auto'
               : 'w-40 sm:w-52 lg:w-64 h-auto'
           }`}
         >
@@ -124,39 +122,6 @@ export default function HeroLiveBlock() {
           </a>
         </div>
       )}
-
-      {/* Promoción Lotería de Navidad 2026 - Animación de escala GPU */}
-      <div className="shrink-0 flex flex-col items-center pt-3 sm:pt-5 pb-1 sm:pb-2">
-        <Link
-          href="/noticias/loteria-navidad-2026-voleibol-san-pedro-15586"
-          aria-label="Lotería · 15.586 — Décimo de Lotería de Navidad 2026 del C.D. Voleibol San Pedro"
-          title="Lotería de Navidad 2026: Número 15.586 - C.D. Voleibol San Pedro (Haz clic para ver cómo adquirir décimos)"
-          className="group relative flex flex-col items-center cursor-pointer select-none"
-        >
-          {/* Etiqueta / Pill promocional festiva */}
-          <span className="absolute -top-3 left-1/2 -translate-x-1/2 z-20 px-2 py-0.5 bg-gradient-to-r from-amber-400 via-yellow-300 to-amber-500 text-black font-headline font-black text-[10px] uppercase tracking-wider rounded-full shadow-[0_2px_10px_rgba(245,158,11,0.55)] whitespace-nowrap transition-transform duration-200 group-hover:scale-105 pointer-events-none border border-amber-100/70">
-            Lotería · 15.586
-          </span>
-
-          {/* Décimo optimizado y sin márgenes con animación scaleAndColorChange */}
-          <div
-            className={`animate-lottery-pulse relative ${
-              isLive
-                ? 'w-24 sm:w-32 md:w-36 lg:w-44'
-                : 'w-28 sm:w-36 md:w-40 lg:w-44'
-            } aspect-[950/598] rounded-md overflow-hidden border-2 border-amber-400 bg-white`}
-          >
-            <Image
-              src="/images/noticias/loteria-navidad-2026.png"
-              alt="Décimo oficial de Lotería de Navidad 2026 del C.D. Voleibol San Pedro - Número 15.586"
-              fill
-              sizes="(max-width: 640px) 96px, (max-width: 768px) 144px, (max-width: 1024px) 160px, 176px"
-              className="object-contain"
-              priority
-            />
-          </div>
-        </Link>
-      </div>
     </div>
   );
 }

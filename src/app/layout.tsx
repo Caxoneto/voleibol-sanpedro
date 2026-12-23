@@ -6,6 +6,7 @@ import Footer from '@/components/Footer';
 import TopMarquee from '@/components/TopMarquee';
 import CookieConsent from '@/components/CookieConsent';
 import ViewportScrollReset from '@/components/ViewportScrollReset';
+import ChristmasAtmosphere from '@/components/ChristmasAtmosphere';
 import { CLUB_INFO } from '@/lib/club-info';
 
 export const viewport: Viewport = {
@@ -147,6 +148,7 @@ export default function RootLayout({
         </main>
 
         <Footer />
+        <ChristmasAtmosphere />
         <CookieConsent />
       </body>
     </html>

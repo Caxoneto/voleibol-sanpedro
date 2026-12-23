@@ -4,7 +4,7 @@ import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
 import { ArrowRight, ChevronLeft, ChevronRight, Filter, Home, Plane, RefreshCw } from 'lucide-react';
-import { formatMadridDate, formatMadridDateString } from '@/lib/date-utils';
+import { formatMadridDate, formatMadridDateString, formatMadridTime } from '@/lib/date-utils';
 import {
   CLUB_CATEGORIES_META,
   CLUB_CATEGORY_FAMILIES,
@@ -360,7 +360,7 @@ export default function HeroMatchesCarousel({
   const scrollCarousel = (direction: 'left' | 'right') => {
     const el = carouselRef.current;
     if (!el) return;
-    const scrollAmount = 315; // Ancho aproximado de tarjeta (300px) + gap (10px-15px)
+    const scrollAmount = 405; // Ancho aproximado de tarjeta (390px) + gap (12px)
     el.scrollBy({
       left: direction === 'left' ? -scrollAmount : scrollAmount,
       behavior: 'smooth',
@@ -1190,6 +1190,21 @@ export default function HeroMatchesCarousel({
             const isRefreshing = refreshingIds.has(match.id);
             const compactCols = setColumns.length >= 4;
             const isSingleCard = currentList.length === 1;
+            const isDoubleCard = currentList.length === 2;
+            const matchTimeLabel =
+              !match.dateUnconfirmed && match.matchDate && !match.timeUnconfirmed
+                ? formatMadridTime(match.matchDate)
+                : '';
+            const formattedMatchDateLong =
+              !match.dateUnconfirmed && match.matchDate
+                ? match.dateStr === effectiveTodayStr
+                  ? 'Hoy'
+                  : formatMadridDate(match.matchDate, {
+                      day: 'numeric',
+                      month: 'short',
+                      year: 'numeric',
+                    })
+                : '';
             const isStreamingThisMatch = Boolean(
               mounted && streamingStatus.active && streamingStatus.matchId === match.id
             );
@@ -1205,9 +1220,11 @@ export default function HeroMatchesCarousel({
                 id={`hero-card-${activeTab}-${match.id}`}
                 className={`group relative shrink-0 overflow-hidden ${
                   isSingleCard
-                    ? 'w-full sm:w-[300px] snap-start'
-                    : 'w-[calc(100%-3.5rem)] sm:w-[300px] snap-center first:snap-start last:snap-end'
-                } bg-surface-container-low/95 hover:bg-surface-container-high border p-2.5 sm:p-3 flex flex-col justify-between transition-all duration-200 shadow-md hover:-translate-y-0.5 ${
+                    ? 'w-full sm:w-[460px] lg:w-[520px] snap-start'
+                    : isDoubleCard
+                    ? 'w-[calc(100%-2.5rem)] sm:w-[calc(50%-0.5rem)] sm:min-w-[360px] lg:max-w-[580px] snap-start'
+                    : 'w-[calc(100%-2.5rem)] sm:w-[360px] lg:w-[390px] snap-center first:snap-start last:snap-end'
+                } bg-surface-container-low/95 hover:bg-surface-container-high border p-3 sm:p-3.5 flex flex-col justify-between transition-all duration-200 shadow-md hover:-translate-y-0.5 ${
                   isLive
                     ? 'border-red-500/70 shadow-[0_0_15px_rgba(239,68,68,0.22)]'
                     : match.status === 'POSTPONED'
@@ -1289,42 +1306,47 @@ export default function HeroMatchesCarousel({
                   </div>
                 </div>
 
-                {/* 2. Subcabecera: Estado/Fecha a la izquierda + Encabezados de Sets (S1, S2... | SETS) encima de los puntos */}
-                <div className="relative z-10 pointer-events-none flex items-center justify-between gap-1 pt-1.5 pb-1">
-                  <div className="flex items-center gap-1.5 min-w-0 truncate">
+                {/* 2. Franja dedicada de Estado + Fecha + Hora (y botón Vídeo) sin competir con las columnas de sets */}
+                <div className="relative z-10 pointer-events-none flex items-center justify-between gap-2 pt-2 pb-1">
+                  <div className="flex items-center gap-1.5 min-w-0 flex-wrap">
                     {isLive ? (
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-red-400">
+                      <span className="inline-flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-red-400">
                         <span className="relative flex h-2 w-2 shrink-0">
                           <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
                           <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
                         </span>
-                        <span>En Juego</span>
+                        <span>
+                          En Juego
+                          {!match.dateUnconfirmed && match.matchDate
+                            ? ` · ${
+                                match.dateStr === effectiveTodayStr
+                                  ? 'Hoy'
+                                  : formatMadridDate(match.matchDate, { day: 'numeric', month: 'short' })
+                              }${matchTimeLabel ? ` · ${matchTimeLabel}h` : ''}`
+                            : ''}
+                        </span>
                       </span>
                     ) : match.status === 'POSTPONED' ? (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-amber-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-amber-400">
                         Aplazado
                       </span>
                     ) : match.status === 'CANCELLED' ? (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-red-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-red-400">
                         Cancelado
                       </span>
                     ) : isFinished ? (
-                      <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-400">
+                      <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-400">
                         Final
                         {!match.dateUnconfirmed && match.matchDate
-                          ? ` · ${
-                              match.dateStr === effectiveTodayStr
-                                ? 'Hoy'
-                                : formatMadridDate(match.matchDate, { day: 'numeric', month: 'short' })
-                            }`
-                          : ''}
+                          ? ` · ${formattedMatchDateLong}${matchTimeLabel ? ` · ${matchTimeLabel}h` : ''}`
+                          : ' · Sin fecha'}
                       </span>
                     ) : match.dateUnconfirmed || !match.matchDate ? (
-                      <span className="text-[10px] font-semibold text-amber-300/90">
+                      <span className="text-[11px] font-semibold text-amber-300/90">
                         Fecha por confirmar
                       </span>
                     ) : (
-                      <span className="text-[10px] font-semibold text-tertiary capitalize">
+                      <span className="text-[11px] font-semibold text-tertiary capitalize">
                         {match.dateStr === effectiveTodayStr
                           ? 'Hoy'
                           : formatMadridDate(match.matchDate, {
@@ -1332,11 +1354,12 @@ export default function HeroMatchesCarousel({
                               day: 'numeric',
                               month: 'short',
                             })}
+                        {matchTimeLabel ? ` · ${matchTimeLabel}h` : ''}
                       </span>
                     )}
                   </div>
 
-                  {/* Zona central: Botón Icono YouTube + 'Vídeo' o 'Ver partido' */}
+                  {/* Botón Icono YouTube + 'Vídeo' o 'Ver partido' */}
                   {videoTargetUrl && isValidYouTubeUrl(videoTargetUrl) && (
                     <a
                       href={videoTargetUrl}
@@ -1361,40 +1384,32 @@ export default function HeroMatchesCarousel({
                       <span>{hasScoreboard ? 'Vídeo' : 'Ver partido'}</span>
                     </a>
                   )}
-
-                  {hasScoreboard ? (
-                    <div className="flex items-center gap-1 shrink-0">
-                      {setColumns.map((col, idx) => (
-                        <span
-                          key={`hdr-${idx}`}
-                          className={`${
-                            compactCols ? 'w-6 sm:w-[26px]' : 'w-7 sm:w-[30px]'
-                          } text-center font-mono text-[10px] font-extrabold uppercase ${
-                            col.isCurrent ? 'text-red-400' : 'text-tertiary'
-                          }`}
-                        >
-                          {col.label}
-                        </span>
-                      ))}
-                      <span className="w-7 sm:w-8 ml-0.5 pl-1 border-l border-white/15 text-center font-mono text-[10px] font-extrabold uppercase text-primary">
-                        SETS
-                      </span>
-                    </div>
-                  ) : match.status === 'POSTPONED' || match.status === 'CANCELLED' ? null : (
-                    <span className="font-mono text-xs font-extrabold text-primary shrink-0">
-                      {new Date(match.matchDate).toLocaleTimeString('en-GB', {
-                        timeZone: 'Europe/Madrid',
-                        hour: '2-digit',
-                        minute: '2-digit',
-                      })}
-                      h
-                    </span>
-                  )}
                 </div>
 
+                {/* Encabezados de Sets (S1, S2... | SETS) alineados a la derecha en su propia línea */}
+                {hasScoreboard && !(match.status === 'POSTPONED' || match.status === 'CANCELLED') && (
+                  <div className="relative z-10 pointer-events-none flex items-center justify-end gap-1 pb-1">
+                    {setColumns.map((col, idx) => (
+                      <span
+                        key={`hdr-${idx}`}
+                        className={`${
+                          compactCols ? 'w-6 sm:w-[28px]' : 'w-7 sm:w-[32px]'
+                        } text-center font-mono text-[10px] font-extrabold uppercase ${
+                          col.isCurrent ? 'text-red-400' : 'text-tertiary'
+                        }`}
+                      >
+                        {col.label}
+                      </span>
+                    ))}
+                    <span className="w-7 sm:w-9 ml-0.5 pl-1 border-l border-white/15 text-center font-mono text-[10px] font-extrabold uppercase text-primary">
+                      SETS
+                    </span>
+                  </div>
+                )}
+
                 {/* 3. Filas de Equipos + Sets o Sello APLAZADO/CANCELADO en flujo flex sin solapes */}
-                <div className="relative z-10 pointer-events-none flex items-center justify-between gap-2 pt-0.5">
-                  <div className="flex-1 min-w-0 space-y-2">
+                <div className={`relative z-10 pointer-events-none flex items-center justify-between pt-0.5 ${isSingleCard || isDoubleCard ? 'gap-3' : 'gap-2'}`}>
+                  <div className={`flex-1 min-w-0 ${isSingleCard || isDoubleCard ? 'space-y-2.5' : 'space-y-2'}`}>
                     {/* Fila Equipo Local */}
                     <div className="flex items-center justify-between gap-2">
                       <div className="flex items-center gap-2 min-w-0 flex-1" title={match.homeTeamName}>
@@ -1432,7 +1447,7 @@ export default function HeroMatchesCarousel({
                             <span
                               key={`home-set-${idx}`}
                               className={`${
-                                compactCols ? 'w-6 sm:w-[26px] text-xs sm:text-sm' : 'w-7 sm:w-[30px] text-sm sm:text-base'
+                                compactCols ? 'w-6 sm:w-[28px] text-xs sm:text-sm' : 'w-7 sm:w-[32px] text-sm sm:text-base'
                               } h-7 flex items-center justify-center font-mono font-extrabold leading-none rounded-[2px] ${
                                 col.isCurrent
                                   ? 'bg-red-950/60 border border-red-500/40'
@@ -1443,7 +1458,7 @@ export default function HeroMatchesCarousel({
                             </span>
                           ))}
                           <span
-                            className={`w-7 sm:w-8 ml-0.5 pl-1 border-l border-white/15 h-7 flex items-center justify-center font-display-xl text-base sm:text-lg font-bold leading-none bg-white/[0.08] ${getPointColorClass(
+                            className={`w-7 sm:w-9 ml-0.5 pl-1 border-l border-white/15 h-7 flex items-center justify-center font-display-xl text-base sm:text-lg font-bold leading-none bg-white/[0.08] ${getPointColorClass(
                               totalSets.home,
                               totalSets.away
                             )}`}
@@ -1491,7 +1506,7 @@ export default function HeroMatchesCarousel({
                             <span
                               key={`away-set-${idx}`}
                               className={`${
-                                compactCols ? 'w-6 sm:w-[26px] text-xs sm:text-sm' : 'w-7 sm:w-[30px] text-sm sm:text-base'
+                                compactCols ? 'w-6 sm:w-[28px] text-xs sm:text-sm' : 'w-7 sm:w-[32px] text-sm sm:text-base'
                               } h-7 flex items-center justify-center font-mono font-extrabold leading-none rounded-[2px] ${
                                 col.isCurrent
                                   ? 'bg-red-950/60 border border-red-500/40'
@@ -1502,7 +1517,7 @@ export default function HeroMatchesCarousel({
                             </span>
                           ))}
                           <span
-                            className={`w-7 sm:w-8 ml-0.5 pl-1 border-l border-white/15 h-7 flex items-center justify-center font-display-xl text-base sm:text-lg font-bold leading-none bg-white/[0.08] ${getPointColorClass(
+                            className={`w-7 sm:w-9 ml-0.5 pl-1 border-l border-white/15 h-7 flex items-center justify-center font-display-xl text-base sm:text-lg font-bold leading-none bg-white/[0.08] ${getPointColorClass(
                               totalSets.away,
                               totalSets.home
                             )}`}

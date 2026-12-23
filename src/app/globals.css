@@ -278,7 +278,175 @@
   will-change: transform;
 }
 
-/* Soporte accesible para reducción de movimiento (WCAG 2.1 / 2.2.2 / 2.3.3) */
+/* Ambientación Navideña 2026 optimizada en GPU (solo transform/opacity) */
+@keyframes christmasSnowfall {
+  0% {
+    transform: translate3d(0, -10vh, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(18px, 50vh, 0) rotate(180deg);
+  }
+  100% {
+    transform: translate3d(-12px, 108vh, 0) rotate(360deg);
+  }
+}
+
+@keyframes christmasHeroSnow {
+  0% {
+    transform: translate3d(0, -16px, 0) rotate(0deg);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.9;
+  }
+  85% {
+    opacity: 0.85;
+  }
+  100% {
+    transform: translate3d(14px, 180px, 0) rotate(220deg);
+    opacity: 0;
+  }
+}
+
+@keyframes christmasTwinkle {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+}
+
+@keyframes christmasSway {
+  0%, 100% {
+    transform: rotate(-4deg);
+  }
+  50% {
+    transform: rotate(4deg);
+  }
+}
+
+@keyframes christmasSparkle {
+  0%, 100% {
+    opacity: 0.35;
+    transform: scale(0.8) rotate(0deg);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.15) rotate(18deg);
+  }
+}
+
+.animate-christmas-snow {
+  animation: christmasSnowfall linear infinite;
+  will-change: transform;
+}
+
+.animate-christmas-hero-snow {
+  animation: christmasHeroSnow linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-christmas-twinkle {
+  animation: christmasTwinkle 2.2s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-christmas-sway {
+  transform-origin: top center;
+  animation: christmasSway 4.2s ease-in-out infinite;
+  will-change: transform;
+}
+
+@keyframes santaSleighFlight {
+  0% {
+    transform: translate3d(-120%, 24px, 0) rotate(-3deg);
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+  20% {
+    transform: translate3d(16vw, -10px, 0) rotate(2.5deg);
+  }
+  38% {
+    transform: translate3d(38vw, 18px, 0) rotate(-2deg);
+  }
+  58% {
+    transform: translate3d(62vw, -14px, 0) rotate(2.2deg);
+  }
+  78% {
+    transform: translate3d(84vw, 12px, 0) rotate(-1.5deg);
+  }
+  94% {
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(118vw, -20px, 0) rotate(3deg);
+    opacity: 0;
+  }
+}
+
+@keyframes sleighTrailSparkle {
+  0% {
+    opacity: 0.95;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate3d(-34px, 16px, 0) scale(0.2);
+  }
+}
+
+@keyframes snowDrift {
+  0%, 100% {
+    transform: translateX(0);
+  }
+  50% {
+    transform: translateX(8px);
+  }
+}
+
+@keyframes hollyPulse {
+  0%, 100% {
+    filter: drop-shadow(0 0 8px rgba(251, 191, 36, 0.35));
+    transform: scale(1);
+  }
+  50% {
+    filter: drop-shadow(0 0 16px rgba(217, 4, 41, 0.55));
+    transform: scale(1.04);
+  }
+}
+
+.animate-santa-sleigh {
+  animation: santaSleighFlight 22s linear infinite;
+  will-change: transform, opacity;
+}
+
+.animate-sleigh-trail {
+  animation: sleighTrailSparkle 1.4s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+.animate-snow-drift {
+  animation: snowDrift 6s ease-in-out infinite;
+}
+
+.animate-holly-pulse {
+  animation: hollyPulse 3.6s ease-in-out infinite;
+  will-change: transform, filter;
+}
+
+.animate-christmas-sparkle {
+  animation: christmasSparkle 2.8s ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+/* Soporte accesible para reducción de movimiento (WCAG 2.1 / 2.2.2 / 2.3.3):
+   Las animaciones con control explícito del usuario (TopMarquee ⏸/▶ y Navidad ON/OFF)
+   siguen activas por defecto para no congelar la interfaz en Windows con efectos reducidos. */
 @media (prefers-reduced-motion: reduce) {
   html {
     scroll-behavior: auto !important;
@@ -286,15 +454,7 @@
 
   .animate-hero-bg,
   .animate-pulse-aura,
-  .shimmer-effect::after,
-  .animate-marquee-smooth,
-  .animate-team-marquee,
-  .animate-lottery-pulse,
-  .animate-fade-in,
-  .animate-slide-in-top,
-  .animate-slide-in-bottom,
-  .animate-ping,
-  .animate-pulse {
+  .shimmer-effect::after {
     animation: none !important;
     transform: none !important;
   }

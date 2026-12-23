@@ -154,8 +154,26 @@ export default function Footer() {
   const safeMapsUrl = getSafeExternalUrl(CLUB_INFO.venueMapsUrl);
 
   return (
-    <footer className="w-full bg-surface-container-lowest border-t border-white/5 pt-8 pb-8 text-on-surface">
+    <footer className="w-full bg-surface-container-lowest border-t border-amber-300/20 pt-8 pb-8 text-on-surface relative overflow-hidden">
       <div className="max-w-7xl mx-auto px-4 lg:px-8">
+        {/* Mensaje festivo navideño con corona 3D en footer público */}
+        <div className="mb-6 flex items-center justify-center sm:justify-between gap-3 px-4 py-2.5 bg-gradient-to-r from-[#1f1215] via-[#2a1216] to-[#1a1812] border border-amber-300/30 text-xs text-amber-100">
+          <span className="inline-flex items-center gap-2.5 font-label-md uppercase tracking-wider font-bold">
+            <img
+              src="/images/navidad/christmas-wreath.png"
+              alt=""
+              aria-hidden="true"
+              width={28}
+              height={28}
+              className="w-7 h-7 object-contain shrink-0"
+            />
+            <span>Felices Fiestas y Próspero 2027 · C.D. Voleibol San Pedro</span>
+          </span>
+          <span className="hidden sm:inline text-amber-200/80 text-[11px] uppercase tracking-widest">
+            Volvemos en Enero 2027 ✦
+          </span>
+        </div>
+
         {/* Cabecera del Footer + RRSS siempre visibles */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 pb-6 border-b border-white/10">
           <div className="flex items-center gap-3">

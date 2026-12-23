@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { Pause, Play } from 'lucide-react';
 import { CLUB_INFO } from '@/lib/club-info';
 import { useStreaming } from '@/lib/use-streaming';
@@ -9,38 +9,28 @@ import { formatDisplayDate } from '@/lib/date-utils';
 export default function TopMarquee() {
   const { todayMatches, upcomingMatches, hydrated } = useStreaming();
   const [isPaused, setIsPaused] = useState(false);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState(false);
-
-  useEffect(() => {
-    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
-    const mq = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const update = () => setPrefersReducedMotion(mq.matches);
-    update();
-    mq.addEventListener?.('change', update);
-    return () => mq.removeEventListener?.('change', update);
-  }, []);
 
   const nextPending = hydrated ? todayMatches[0] || upcomingMatches[0] : undefined;
 
-  let nextMatchText = 'TEMPORADA OFICIAL 2026 / 2027 EN MARCHA';
+  let nextMatchText = 'PARÓN NAVIDEÑO — ¡VOLVEMOS A LA PISTA EN ENERO 2027!';
   if (nextPending) {
     const formattedDate = formatDisplayDate(nextPending.dateStr);
-    nextMatchText = `PRÓXIMO PARTIDO: ${nextPending.homeTeam} vs. ${nextPending.awayTeam} — ${formattedDate} ${nextPending.timeStr}h (${nextPending.venue})`;
+    nextMatchText = `PRÓXIMO PARTIDO 2027: ${nextPending.homeTeam} vs. ${nextPending.awayTeam} — ${formattedDate} ${nextPending.timeStr}h (${nextPending.venue})`;
   }
 
   const marqueeItems = [
+    'FELICES FIESTAS Y PRÓSPERO 2027 · C.D. VOLEIBOL SAN PEDRO',
     'YO VOLEY... ¿Y TÚ? ♡',
     nextMatchText,
-    '¡VEN A ANIMAR A NUESTRA CANTERA Y PRIMER EQUIPO!',
-    CLUB_INFO.motto.toUpperCase(),
+    'GRACIAS A NUESTROS 28 EQUIPOS, FAMILIAS Y AFICIÓN',
     CLUB_INFO.socialHashtag.toUpperCase(),
   ];
 
-  const effectivePaused = isPaused || prefersReducedMotion;
+  const effectivePaused = isPaused;
 
   return (
     <div
-      className={`w-full h-9 bg-primary-container text-white relative shadow-[0px_4px_16px_rgba(217,4,41,0.4)] z-50 flex items-center ${
+      className={`w-full h-9 bg-gradient-to-r from-[#a60320] via-primary-container to-[#a60320] text-white relative shadow-[0px_4px_16px_rgba(217,4,41,0.4)] z-50 flex items-center ${
         effectivePaused ? 'marquee-paused' : ''
       }`}
     >
@@ -55,12 +45,14 @@ export default function TopMarquee() {
               <span key={`m1-${idx}`} className="inline-flex items-center gap-3">
                 <span
                   aria-hidden="true"
-                  className={`inline-block w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff] ${
-                    effectivePaused ? '' : 'animate-ping'
+                  className={`inline-block text-xs text-amber-200 ${
+                    effectivePaused ? '' : 'animate-christmas-sparkle'
                   }`}
-                />
+                >
+                  ❄
+                </span>
                 <span>{item}</span>
-                <span className="text-white/80" aria-hidden="true">•</span>
+                <span className="text-amber-200/80" aria-hidden="true">✦</span>
               </span>
             ))}
           </div>
@@ -71,9 +63,9 @@ export default function TopMarquee() {
             >
               {marqueeItems.map((item, idx) => (
                 <span key={`m2-${idx}`} className="inline-flex items-center gap-3">
-                  <span className="inline-block w-2 h-2 rounded-full bg-white shadow-[0_0_8px_#fff] animate-ping" />
+                  <span className="inline-block text-xs text-amber-200 animate-christmas-sparkle">❄</span>
                   <span>{item}</span>
-                  <span className="text-white/80">•</span>
+                  <span className="text-amber-200/80">✦</span>
                 </span>
               ))}
             </div>
